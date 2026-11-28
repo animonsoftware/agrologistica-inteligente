@@ -18,11 +18,19 @@ export async function GET(request: NextRequest) {
       }
 
       // Consultar rol real en servidor desde public.perfiles
-      const { data: perfil } = await supabase
+      let { data: perfil } = await supabase
         .from("perfiles")
         .select("rol")
         .eq("id", data.user.id)
         .maybeSingle();
+
+      // Si el perfil aún no existe (p. ej. trigger pendiente), intentar auto-provisión segura con rol 'usuario'
+      if (!perfil && typeof supabase.rpc === "function") {
+        const { data: asegurado } = await supabase.rpc("asegurar_perfil_actual");
+        if (asegurado && typeof asegurado === "object" && "rol" in asegurado) {
+          perfil = { rol: String((asegurado as { rol: unknown }).rol) };
+        }
+      }
 
       if (!perfil) {
         return NextResponse.redirect(`${origin}/login?error=perfil_no_encontrado`);

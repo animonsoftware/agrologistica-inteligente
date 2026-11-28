@@ -15,11 +15,11 @@ export default async function OptimizarPage() {
     { data: distancias },
     { data: configuracion },
   ] = await Promise.all([
-    supabase.from("temporada").select("id_temporada, nombre, fecha_inicio, fecha_fin").order("fecha_inicio", { ascending: false }),
-    supabase.from("centro_acopio").select("id_centro, nombre, id_comunidad, comunidad(latitud, longitud)"),
-    supabase.from("vehiculo").select("id_vehiculo, placa, capacidad_kg, estado, vehiculo_tarifa(combustible_por_km, mantenimiento_por_km, costo_chofer_recorrido, costo_ayudantes_recorrido)").eq("estado", "disponible"),
+    supabase.from("temporada").select("id_temporada, nombre, fecha_inicio, fecha_fin").eq("activo", true).order("fecha_inicio", { ascending: false }),
+    supabase.from("centro_acopio").select("id_centro, nombre, id_comunidad, comunidad(latitud, longitud)").eq("activo", true),
+    supabase.from("vehiculo").select("id_vehiculo, placa, capacidad_kg, estado, tipo_combustible, consumo_litros_100km, vehiculo_tarifa(combustible_por_km, mantenimiento_por_km, costo_chofer_recorrido, costo_ayudantes_recorrido)").eq("estado", "disponible").eq("activo", true),
     supabase.from("carga").select("id_carga, cantidad_kg, id_productor, id_temporada, estado, productor(id_comunidad)").eq("estado", "pendiente"),
-    supabase.from("comunidad").select("id_comunidad, nombre, latitud, longitud"),
+    supabase.from("comunidad").select("id_comunidad, nombre, latitud, longitud").eq("activo", true),
     supabase.from("distancia").select("id_origen, id_destino, distancia_km"),
     supabase.from("configuracion_costos").select("id_config, nombre, precio_diesel_litro, mantenimiento_base_km, costo_chofer_recorrido, costo_ayudante_recorrido, cantidad_ayudantes").eq("activa", true).limit(1).maybeSingle(),
   ]);
@@ -36,7 +36,7 @@ export default async function OptimizarPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Optimizador CVRP"
-        descripcion="Genera un plan de rutas heurístico (Clarke-Wright Savings + 2-opt). Las rutas son aproximaciones; el sistema nunca afirma optimalidad global."
+        descripcion="Planifica rutas con solver MILP (HiGHS) y baseline heurístico (Clarke-Wright + 2-opt). Guarda borradores sin modificar las cargas hasta su aprobación."
       />
 
       {sinConfig ? (

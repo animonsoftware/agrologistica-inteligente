@@ -53,13 +53,22 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  const { data: perfil, error: perfilError } = await supabase
+  const { data: perfilInicial, error: perfilError } = await supabase
     .from("perfiles")
     .select("rol")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (perfilError || !perfil) {
+  let perfil = perfilError ? null : perfilInicial;
+
+  if (!perfil && typeof supabase.rpc === "function") {
+    const { data: asegurado } = await supabase.rpc("asegurar_perfil_actual");
+    if (asegurado && typeof asegurado === "object" && "rol" in asegurado) {
+      perfil = { rol: String((asegurado as { rol: unknown }).rol) };
+    }
+  }
+
+  if (!perfil) {
     const errorUrl = request.nextUrl.clone();
     errorUrl.pathname = "/login";
     errorUrl.searchParams.set("error", "perfil_no_encontrado");

@@ -123,13 +123,14 @@ export async function POST(request: Request) {
     }
   }
 
-  // 3. Leer vehículos disponibles con campos extendidos (tipo_combustible, consumo, ayudantes)
+  // 3. Leer vehículos disponibles y activos con campos extendidos (tipo_combustible, consumo, ayudantes)
   const { data: vehiculosRaw, error: errVeh } = await supabase
     .from("vehiculo")
     .select(
-      "id_vehiculo, placa, capacidad_kg, estado, tipo_combustible, consumo_litros_100km, cantidad_ayudantes, costo_por_km, vehiculo_tarifa(combustible_por_km, mantenimiento_por_km, costo_chofer_recorrido, costo_ayudantes_recorrido)"
+      "id_vehiculo, placa, capacidad_kg, estado, tipo_combustible, consumo_litros_100km, costo_por_km, vehiculo_tarifa(combustible_por_km, mantenimiento_por_km, costo_chofer_recorrido, costo_ayudantes_recorrido)"
     )
-    .eq("estado", "disponible");
+    .eq("estado", "disponible")
+    .eq("activo", true);
 
   if (errVeh) {
     return NextResponse.json(
@@ -155,26 +156,42 @@ export async function POST(request: Request) {
       estado: String(v.estado ?? "disponible"),
       tipo_combustible: v.tipo_combustible ? String(v.tipo_combustible) : "gasolina",
       consumo_litros_100km: v.consumo_litros_100km ? Number(v.consumo_litros_100km) : undefined,
-      cantidad_ayudantes: v.cantidad_ayudantes ? Number(v.cantidad_ayudantes) : undefined,
     };
   });
 
-  // 4. Leer configuracion_costos (precio combustible, mantenimiento, etc.)
-  const { data: configCostosRaw } = await supabase
+  // 4. Leer configuracion_costos activa (ordenada por actualizado_en)
+  const { data: configCostosRaw, error: errConfig } = await supabase
     .from("configuracion_costos")
-    .select("*")
-    .order("creado_en", { ascending: false })
+    .select(
+      "id_config, precio_diesel_litro, precio_gasolina_litro, precio_gnv_m3, mantenimiento_base_km, costo_chofer_recorrido, costo_ayudante_recorrido, cantidad_ayudantes"
+    )
+    .eq("activa", true)
+    .order("actualizado_en", { ascending: false })
     .limit(1)
     .maybeSingle();
 
+  if (errConfig) {
+    return NextResponse.json(
+      { error: "No se pudo consultar la configuración de costos activa." },
+      { status: 500 }
+    );
+  }
+
+  if (!configCostosRaw) {
+    return NextResponse.json(
+      { error: "No existe una configuración de costos activa en la base de datos." },
+      { status: 422 }
+    );
+  }
+
   const configCostos: ConfigCostosMILP = {
-    precio_diesel_litro: Number(configCostosRaw?.precio_diesel_litro ?? 3.72),
-    precio_gasolina_litro: Number(configCostosRaw?.precio_gasolina_litro ?? 3.74),
-    precio_gnv_m3: Number(configCostosRaw?.precio_gnv_m3 ?? 1.56),
-    mantenimiento_base_km: Number(configCostosRaw?.mantenimiento_base_km ?? 0.5),
-    costo_chofer_recorrido: Number(configCostosRaw?.costo_chofer_recorrido ?? 0),
-    costo_ayudante_recorrido: Number(configCostosRaw?.costo_ayudante_recorrido ?? 0),
-    cantidad_ayudantes: Number(configCostosRaw?.cantidad_ayudantes ?? 0),
+    precio_diesel_litro: Number(configCostosRaw.precio_diesel_litro),
+    precio_gasolina_litro: Number(configCostosRaw.precio_gasolina_litro),
+    precio_gnv_m3: Number(configCostosRaw.precio_gnv_m3),
+    mantenimiento_base_km: Number(configCostosRaw.mantenimiento_base_km),
+    costo_chofer_recorrido: Number(configCostosRaw.costo_chofer_recorrido),
+    costo_ayudante_recorrido: Number(configCostosRaw.costo_ayudante_recorrido),
+    cantidad_ayudantes: Number(configCostosRaw.cantidad_ayudantes),
     consumo_litros_100km_defecto: 10,
   };
 
