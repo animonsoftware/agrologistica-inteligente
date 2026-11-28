@@ -16,8 +16,8 @@ const esquemaSolicitudOptimizar = z.object({
   reemplazar_planificadas: z.boolean().default(false),
   /** "milp" (default) usa HiGHS con fallback a heurística si falla. "heuristica" fuerza Clarke-Wright. */
   modo: z.enum(["milp", "heuristica"]).default("milp"),
-  /** Tiempo máximo en segundos para el solver MILP (default 55 para Vercel). */
-  time_limit_seg: z.number().int().min(5).max(295).default(55),
+  /** Tiempo máximo en segundos para el solver MILP (acotado a 55s para respetar maxDuration=60s en Vercel). */
+  time_limit_seg: z.number().int().min(5).max(55).default(55),
 });
 
 export async function POST(request: Request) {

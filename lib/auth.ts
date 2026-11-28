@@ -94,20 +94,32 @@ export async function getCurrentProfile(): Promise<PerfilUsuario | null> {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (error || !data) {
+    let perfil = error ? null : data;
+
+    if (!perfil) {
+      const { data: asegurado, error: errorAsegurado } = await supabase.rpc(
+        "asegurar_perfil_actual"
+      );
+      if (errorAsegurado || !asegurado) {
+        return null;
+      }
+      perfil = asegurado;
+    }
+
+    if (!perfil) {
       return null;
     }
 
     const rol: RolUsuario =
-      data.rol === "administrador" ? "administrador" : "usuario";
+      perfil.rol === "administrador" ? "administrador" : "usuario";
 
     return {
-      id: String(data.id),
-      correo: String(data.correo ?? user.email ?? ""),
-      nombre: data.nombre ? String(data.nombre) : null,
+      id: String(perfil.id),
+      correo: String(perfil.correo ?? user.email ?? ""),
+      nombre: perfil.nombre ? String(perfil.nombre) : null,
       rol,
       id_productor:
-        typeof data.id_productor === "number" ? data.id_productor : null,
+        typeof perfil.id_productor === "number" ? perfil.id_productor : null,
     };
   } catch {
     return null;

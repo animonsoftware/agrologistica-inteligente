@@ -1,6 +1,10 @@
 "use server";
 
-import { getCurrentProfile, validarRutaInterna } from "@/lib/auth";
+import {
+  getCurrentProfile,
+  getCurrentUser,
+  validarRutaInterna,
+} from "@/lib/auth";
 import type { RolUsuario } from "@/lib/types/dominio";
 
 export interface ResultadoDestinoAuth {
@@ -17,6 +21,16 @@ export interface ResultadoDestinoAuth {
 export async function resolverDestinoPostLogin(
   nextUrl?: string | null
 ): Promise<ResultadoDestinoAuth> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return {
+      autenticado: false,
+      rol: null,
+      destino: "/login?error=sesion_no_iniciada",
+      error: "No se pudo iniciar la sesión. Vuelve a intentarlo.",
+    };
+  }
+
   const perfil = await getCurrentProfile();
 
   if (!perfil) {

@@ -20,6 +20,12 @@ const mockGetUser = vi.fn();
 const mockExchangeCodeForSession = vi.fn();
 const mockSignOut = vi.fn();
 const mockMaybeSingle = vi.fn();
+const mockRpc = vi.fn(
+  async (): Promise<{ data: unknown; error: unknown }> => ({
+    data: null,
+    error: null,
+  })
+);
 const mockEq = vi.fn(() => ({ maybeSingle: mockMaybeSingle }));
 const mockSelect = vi.fn(() => ({ eq: mockEq }));
 const mockFrom = vi.fn(() => ({ select: mockSelect }));
@@ -32,6 +38,7 @@ vi.mock("@/lib/supabase/server", () => ({
       signOut: mockSignOut,
     },
     from: mockFrom,
+    rpc: mockRpc,
   })),
 }));
 
@@ -39,6 +46,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(() => ({
     auth: { getUser: mockGetUser },
     from: mockFrom,
+    rpc: mockRpc,
   })),
 }));
 
@@ -138,6 +146,29 @@ describe("getCurrentUser / getCurrentProfile / requireRole", () => {
     expect(await requireRole("usuario")).toEqual({
       autorizado: false,
       motivo: "sin_perfil",
+    });
+  });
+
+  it("perfil ausente en la consulta directa → la RPC lo crea y getCurrentProfile lo retorna", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "u-rpc", email: "rpc@ejemplo.com" } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mockRpc.mockResolvedValueOnce({
+      data: {
+        id: "u-rpc",
+        correo: "rpc@ejemplo.com",
+        nombre: null,
+        rol: "usuario",
+        id_productor: null,
+      },
+      error: null,
+    });
+
+    await expect(getCurrentProfile()).resolves.toMatchObject({
+      id: "u-rpc",
+      rol: "usuario",
     });
   });
 
