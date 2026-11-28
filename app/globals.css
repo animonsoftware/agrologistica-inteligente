@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --forest: #1f4732;
+  --forest-dark: #132a1e;
+  --leaf: #3a7d58;
+  --castana: #7c3f1d;
+  --almendra: #c68b59;
+  --cream: #faf7f2;
+  --background: var(--cream);
+  --foreground: #14221b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-forest: var(--forest);
+  --color-forest-dark: var(--forest-dark);
+  --color-leaf: var(--leaf);
+  --color-castana: var(--castana);
+  --color-almendra: var(--almendra);
+  --color-cream: var(--cream);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
