@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@source "../app/**/*.{js,ts,jsx,tsx,mdx}";
+@source "../components/**/*.{js,ts,jsx,tsx,mdx}";
+@source "../lib/**/*.{js,ts,jsx,tsx,mdx}";
+@source "../proxy.ts";
+
 :root {
   --forest: #1f4732;
   --forest-dark: #132a1e;
