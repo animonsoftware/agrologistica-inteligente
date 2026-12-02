@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import {
+  generarCvrpJson,
+  generarCvrpTxt,
+  resumirCvrp,
+  type CvrpRuta,
+} from "@/lib/optimizer/cvrp";
+
+const RUTA: CvrpRuta = {
+  id_ruta: 7,
+  fecha: "2026-12-02",
+  estado: "planificada",
+  distancia_total_km: 12.5,
+  costo_total: 123.45,
+  vehiculo: {
+    placa: "ABC-123",
+    capacidad_kg: 1000,
+  },
+  centro: {
+    nombre: "Centro Central",
+    comunidad: "Comunidad Centro",
+  },
+  visitas: [
+    { id_comunidad: 2, comunidad: "Comunidad Norte", orden: 1 },
+    { id_comunidad: 3, comunidad: "Comunidad Sur", orden: 2 },
+  ],
+  cargas: [
+    {
+      id_carga: 11,
+      cantidad_kg: 100,
+      fecha_disponible: "2026-12-01",
+      estado: "asignada",
+    },
+    {
+      id_carga: 12,
+      cantidad_kg: 200,
+      fecha_disponible: "2026-12-02",
+      estado: "asignada",
+    },
+  ],
+};
+
+describe("CVRP de ruta del productor", () => {
+  it("resume cargas, kilogramos y visitas", () => {
+    expect(resumirCvrp(RUTA)).toEqual({
+      total_cargas: 2,
+      total_kg: 300,
+      total_visitas: 2,
+    });
+  });
+
+  it("genera un TXT legible con secuencia, cargas y totales", () => {
+    const texto = generarCvrpTxt(RUTA);
+
+    expect(texto).toContain("CVRP DE RUTA #7");
+    expect(texto).toContain("Centro Central (Comunidad Centro)");
+    expect(texto).toContain("Depósito: Centro Central");
+    expect(texto).toContain("1. Comunidad Norte");
+    expect(texto).toContain("2. Comunidad Sur");
+    expect(texto).toContain("Regreso al depósito");
+    expect(texto).toContain("Total cargas: 2");
+    expect(texto).toContain("Total kg: 300,00");
+    expect(texto).toContain("Bs 123,45");
+    expect(texto).toContain("no certifica optimalidad");
+  });
+
+  it("genera un JSON válido con resumen y nota de optimalidad", () => {
+    const json = JSON.parse(generarCvrpJson(RUTA)) as CvrpRuta & {
+      resumen: { total_cargas: number; total_kg: number; total_visitas: number };
+      nota: string;
+    };
+
+    expect(json.id_ruta).toBe(7);
+    expect(json.visitas).toHaveLength(2);
+    expect(json.cargas).toHaveLength(2);
+    expect(json.resumen.total_cargas).toBe(2);
+    expect(json.resumen.total_kg).toBe(300);
+    expect(json.resumen.total_visitas).toBe(2);
+    expect(json.nota).toContain("no certifica optimalidad");
+  });
+
+  it("admite rutas sin cargas sin producir valores inválidos", () => {
+    const resumen = resumirCvrp({ ...RUTA, cargas: [] });
+    expect(resumen.total_cargas).toBe(0);
+    expect(resumen.total_kg).toBe(0);
+  });
+});

@@ -11,10 +11,15 @@ import {
   type CentroRutaOpcion,
   type VehiculoRutaOpcion,
 } from "@/components/rutas/FormularioRutaProductor";
+import { BotonCerrarRutaProductor } from "@/components/rutas/BotonCerrarRutaProductor";
 import type { Ruta } from "@/lib/types/dominio";
 import { filtroCargasPropias } from "@/lib/supabase/filtros";
 
-type FilaRuta = Ruta & { vehiculo_placa: string; centro_nombre: string };
+type FilaRuta = Ruta & {
+  vehiculo_placa: string;
+  centro_nombre: string;
+  puede_gestionar: boolean;
+};
 
 const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
   { clave: "fecha", encabezado: "Fecha", renderizar: (r) => r.fecha },
@@ -34,6 +39,30 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
       r.costo_total.toLocaleString("es-BO", { minimumFractionDigits: 2 }),
   },
   { clave: "estado", encabezado: "Estado", renderizar: (r) => r.estado },
+  {
+    clave: "acciones",
+    encabezado: "Acciones",
+    alineacion: "centro",
+    renderizar: (r) => {
+      if (!r.puede_gestionar) {
+        return <span className="text-xs text-forest/60">Solo lectura</span>;
+      }
+
+      return (
+        <div className="flex flex-col items-center gap-1.5">
+          <a
+            href={`/api/mis-rutas/${r.id_ruta}/cvrp?formato=txt`}
+            className="rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
+          >
+            Descargar CVRP
+          </a>
+          {r.estado !== "completada" ? (
+            <BotonCerrarRutaProductor idRuta={r.id_ruta} />
+          ) : null}
+        </div>
+      );
+    },
+  },
 ];
 
 export default async function UsuarioRutasPage() {
@@ -44,6 +73,7 @@ export default async function UsuarioRutasPage() {
 
   const [
     cargasAsignadasRes,
+    gestionablesRes,
     vehiculosRes,
     centrosRes,
     cargasPendientesRes,
@@ -55,6 +85,7 @@ export default async function UsuarioRutasPage() {
       .select("id_ruta")
       .or(filtroCargasPropias(perfil))
       .not("id_ruta", "is", null),
+    supabase.rpc("rpc_mis_rutas_gestionables"),
     supabase
       .from("vehiculo")
       .select("id_vehiculo, placa, capacidad_kg")
@@ -100,6 +131,13 @@ export default async function UsuarioRutasPage() {
         .order("fecha", { ascending: false })
     : { data: [], error: null };
 
+  const rutasGestionables = new Set(
+    (gestionablesRes.data ?? []).map((fila: { id_ruta: number | string }) =>
+      Number(fila.id_ruta)
+    )
+  );
+  const errorGestion = Boolean(gestionablesRes.error);
+
   const rutas: FilaRuta[] =
     errorRutas || cargasAsignadasRes.error
       ? []
@@ -119,6 +157,7 @@ export default async function UsuarioRutasPage() {
             (Array.isArray(r.centro_acopio)
               ? r.centro_acopio[0]?.nombre
               : (r.centro_acopio as { nombre: string } | null)?.nombre) ?? "—",
+          puede_gestionar: rutasGestionables.has(Number(r.id_ruta)),
         }));
 
   const vehiculos: VehiculoRutaOpcion[] = (vehiculosRes.data ?? []).map((v) => ({
@@ -166,14 +205,14 @@ export default async function UsuarioRutasPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Mis rutas"
-        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, o consulta las rutas que incluyen tus cargas."
+        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y descarga el CVRP de tus rutas propias."
       />
 
-      {errorRutas || cargasAsignadasRes.error ? (
+      {errorRutas || cargasAsignadasRes.error || errorGestion ? (
         <AlertaEstado
           tipo="error"
           titulo="Error al cargar tus rutas"
-          mensaje="No se pudieron consultar las rutas asociadas a tus cargas."
+          mensaje="No se pudieron consultar las rutas asociadas a tus cargas o verificar cuáles puedes gestionar."
         />
       ) : null}
 

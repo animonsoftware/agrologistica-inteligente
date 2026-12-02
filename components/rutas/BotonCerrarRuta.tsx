@@ -12,7 +12,7 @@ export function BotonCerrarRuta({ idRuta }: { idRuta: number }) {
 
   async function manejarCierre() {
     const confirmado = window.confirm(
-      `¿Cerrar la ruta #${idRuta}? Las cargas asociadas pasarán a "recogida" y el vehículo quedará liberado.`
+      `¿Cerrar la ruta #${idRuta}? Las cargas asociadas pasarán a "recogida".`
     );
     if (!confirmado) return;
 
