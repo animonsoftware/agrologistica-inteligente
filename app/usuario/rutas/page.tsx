@@ -275,7 +275,7 @@ export default async function UsuarioRutasPage() {
       <AlertaEstado
         tipo="info"
         titulo="Marcar tus cargas como recogidas"
-        mensaje="Usa «Marcar recogidas» en Acciones para confirmar que tus cargas fueron recolectadas sin cerrar la ruta. «Cerrar ruta» además completa la ruta y solo está disponible para tus rutas propias."
+        mensaje="Usa «Marcar recogidas» en Acciones para confirmar que tus cargas fueron recolectadas sin cerrar la ruta. «Cerrar ruta» completa la ruta cuando todas sus cargas son tuyas, aunque el vehículo no sea de tu propiedad."
       />
 
       {errorRutas || cargasAsignadasRes.error || errorGestion ? (
