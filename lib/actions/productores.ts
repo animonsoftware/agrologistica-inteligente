@@ -25,41 +25,31 @@ export async function crearProductor(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("productor").insert(parsed.data);
+  // Alta de respaldo para productores sin cuenta: queda sin dueño hasta que
+  // una persona reclame el registro. Los datos personales no se editan desde
+  // el panel del administrador.
+  const { error } = await supabase
+    .from("productor")
+    .insert({ ...parsed.data, owner_id: null });
   if (error) return { ok: false, mensaje: "Error al guardar productor: " + error.message };
 
   revalidatePath("/admin/productores");
-  return { ok: true, mensaje: "Productor registrado correctamente." };
+  return {
+    ok: true,
+    mensaje:
+      "Productor base registrado sin cuenta. La persona podrá completar y administrar sus datos al vincularse.",
+  };
 }
 
-export async function editarProductor(
-  id: number,
-  _estado: EstadoAccion,
-  datos: FormData
-): Promise<EstadoAccion> {
+export async function editarProductor(): Promise<EstadoAccion> {
   const auth = await requireRole("administrador");
   if (!auth.autorizado) return { ok: false, mensaje: "No autorizado." };
 
-  const parsed = esquemaProductor.safeParse({
-    ci: datos.get("ci"),
-    nombre: datos.get("nombre"),
-    telefono: datos.get("telefono") || null,
-    id_comunidad: datos.get("id_comunidad"),
-    activo: datos.get("activo") !== "false",
-  });
-  if (!parsed.success) {
-    return { ok: false, mensaje: parsed.error.issues[0]?.message ?? "Datos inválidos." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("productor")
-    .update(parsed.data)
-    .eq("id_productor", id);
-  if (error) return { ok: false, mensaje: "Error al actualizar productor: " + error.message };
-
-  revalidatePath("/admin/productores");
-  return { ok: true, mensaje: "Productor actualizado correctamente." };
+  return {
+    ok: false,
+    mensaje:
+      "Los datos personales del productor solo los edita el propio productor en Mi perfil.",
+  };
 }
 
 export async function eliminarProductor(id: number): Promise<EstadoAccion> {
@@ -67,23 +57,34 @@ export async function eliminarProductor(id: number): Promise<EstadoAccion> {
   if (!auth.autorizado) return { ok: false, mensaje: "No autorizado." };
 
   const supabase = await createClient();
+  const { data: productor } = await supabase
+    .from("productor")
+    .select("id_productor, owner_id")
+    .eq("id_productor", id)
+    .maybeSingle();
+
+  if (!productor) {
+    return { ok: false, mensaje: "El productor no existe o ya fue eliminado." };
+  }
+
+  if (productor.owner_id !== null) {
+    return {
+      ok: false,
+      mensaje:
+        "El productor tiene una cuenta vinculada. Solo el propio productor administra sus datos; el administrador no puede eliminarlo.",
+    };
+  }
+
   const [{ count: cCargas }, { count: cPerfiles }] = await Promise.all([
     supabase.from("carga").select("*", { count: "exact", head: true }).eq("id_productor", id),
     supabase.from("perfiles").select("*", { count: "exact", head: true }).eq("id_productor", id),
   ]);
 
   if ((cCargas ?? 0) > 0 || (cPerfiles ?? 0) > 0) {
-    const { error } = await supabase
-      .from("productor")
-      .update({ activo: false })
-      .eq("id_productor", id);
-    if (error) return { ok: false, mensaje: "No se pudo desactivar: " + error.message };
-
-    revalidatePath("/admin/productores");
     return {
-      ok: true,
+      ok: false,
       mensaje:
-        "El productor tiene cargas históricas o cuenta vinculada. Se aplicó baja lógica (inactivo).",
+        "El productor base tiene cargas o una cuenta asociada. No se puede eliminar desde el panel del administrador.",
     };
   }
 
@@ -91,5 +92,5 @@ export async function eliminarProductor(id: number): Promise<EstadoAccion> {
   if (error) return { ok: false, mensaje: "Error al eliminar: " + error.message };
 
   revalidatePath("/admin/productores");
-  return { ok: true, mensaje: "Productor eliminado." };
+  return { ok: true, mensaje: "Productor base eliminado." };
 }

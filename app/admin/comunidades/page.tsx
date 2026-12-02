@@ -7,7 +7,7 @@ export default async function ComunidadesPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("comunidad")
-    .select("id_comunidad, nombre, latitud, longitud, activo")
+    .select("id_comunidad, nombre, latitud, longitud, region, zona, activo")
     .order("nombre");
 
   const registros = (data ?? []).map((c) => ({
@@ -15,6 +15,8 @@ export default async function ComunidadesPage() {
     nombre: c.nombre,
     latitud: Number(c.latitud),
     longitud: Number(c.longitud),
+    region: c.region ?? null,
+    zona: c.zona ?? null,
     activo: c.activo ?? true,
   }));
 

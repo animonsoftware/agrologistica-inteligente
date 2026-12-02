@@ -35,6 +35,12 @@ const COLUMNAS: ColumnaModulo<ConfigCostosFila>[] = [
     renderizar: (c) => Number(c.precio_gasolina_litro).toFixed(2),
   },
   {
+    clave: "precio_gnv_m3",
+    encabezado: "GNV (Bs/m³)",
+    alineacion: "derecha",
+    renderizar: (c) => Number(c.precio_gnv_m3).toFixed(2),
+  },
+  {
     clave: "mantenimiento_base_km",
     encabezado: "Mant. (Bs/km)",
     alineacion: "derecha",

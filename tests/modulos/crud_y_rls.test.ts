@@ -15,10 +15,12 @@ vi.mock("next/cache", () => ({
 
 const mockRequireRole = vi.fn();
 const mockGetCurrentUser = vi.fn();
+const mockGetCurrentProfile = vi.fn();
 
 vi.mock("@/lib/auth", () => ({
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
   getCurrentUser: () => mockGetCurrentUser(),
+  getCurrentProfile: () => mockGetCurrentProfile(),
 }));
 
 const mockUpdate = vi.fn();
@@ -42,10 +44,12 @@ import {
   esquemaDistancia,
   esquemaCarga,
   esquemaConfiguracionCostos,
+  esquemaMiProductor,
+  esquemaVehiculoPropio,
 } from "@/lib/validations/modulos";
 import { eliminarComunidad } from "@/lib/actions/comunidades";
 import { eliminarCentro } from "@/lib/actions/centros";
-import { eliminarProductor } from "@/lib/actions/productores";
+import { editarProductor, eliminarProductor } from "@/lib/actions/productores";
 import { eliminarTemporada } from "@/lib/actions/temporadas";
 import { eliminarVehiculo } from "@/lib/actions/vehiculos";
 import { eliminarConfiguracionCostos } from "@/lib/actions/costos";
@@ -69,6 +73,23 @@ describe("Validaciones Zod alineadas con SQL (8 módulos)", () => {
         nombre: "Inválida",
         latitud: -95,
         longitud: -65,
+      }).success
+    ).toBe(false);
+    expect(
+      esquemaComunidad.safeParse({
+        nombre: "Cachuela Esperanza",
+        latitud: -10.538,
+        longitud: -65.581,
+        region: "Beni",
+        zona: "Riberalta",
+      }).success
+    ).toBe(true);
+    expect(
+      esquemaComunidad.safeParse({
+        nombre: "Cachuela Esperanza",
+        latitud: -10.538,
+        longitud: -65.581,
+        region: "x".repeat(81),
       }).success
     ).toBe(false);
   });
@@ -212,6 +233,85 @@ describe("Validaciones Zod alineadas con SQL (8 módulos)", () => {
   });
 });
 
+describe("Autoservicio del productor y vehículos propios", () => {
+  it("mi productor: exige CI válido y comunidad seleccionada", () => {
+    expect(
+      esquemaMiProductor.safeParse({
+        ci: "7584921",
+        nombre: "Carlos Mendoza",
+        telefono: "71234567",
+        id_comunidad: 2,
+      }).success
+    ).toBe(true);
+
+    expect(
+      esquemaMiProductor.safeParse({
+        ci: "12",
+        nombre: "Carlos Mendoza",
+        id_comunidad: 2,
+      }).success
+    ).toBe(false);
+
+    expect(
+      esquemaMiProductor.safeParse({
+        ci: "7584921",
+        nombre: "Carlos Mendoza",
+        id_comunidad: 0,
+      }).success
+    ).toBe(false);
+  });
+
+  it("vehículo propio: valida capacidad, consumo, tarifas no negativas y costo por km > 0", () => {
+    expect(
+      esquemaVehiculoPropio.safeParse({
+        placa: "4582-BND",
+        capacidad_kg: 3500,
+        estado: "disponible",
+        tipo_vehiculo: "camion",
+        tipo_combustible: "diesel",
+        consumo_litros_100km: 14.5,
+        precio_combustible_litro: 3.72,
+        mantenimiento_por_km: 0.8,
+        costo_chofer_recorrido: 150,
+        costo_ayudantes_recorrido: 60,
+        cantidad_ayudantes: 2,
+      }).success
+    ).toBe(true);
+
+    expect(
+      esquemaVehiculoPropio.safeParse({
+        placa: "4582-BND",
+        capacidad_kg: 3500,
+        estado: "disponible",
+        tipo_vehiculo: "camion",
+        tipo_combustible: "diesel",
+        consumo_litros_100km: 14.5,
+        precio_combustible_litro: -1,
+        mantenimiento_por_km: 0.8,
+        costo_chofer_recorrido: 150,
+        costo_ayudantes_recorrido: 60,
+        cantidad_ayudantes: 2,
+      }).success
+    ).toBe(false);
+
+    expect(
+      esquemaVehiculoPropio.safeParse({
+        placa: "4582-BND",
+        capacidad_kg: 3500,
+        estado: "disponible",
+        tipo_vehiculo: "camion",
+        tipo_combustible: "diesel",
+        consumo_litros_100km: 14.5,
+        precio_combustible_litro: 0,
+        mantenimiento_por_km: 0,
+        costo_chofer_recorrido: 150,
+        costo_ayudantes_recorrido: 60,
+        cantidad_ayudantes: 2,
+      }).success
+    ).toBe(false);
+  });
+});
+
 describe("Eliminación segura vs baja lógica según relaciones históricas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -229,7 +329,14 @@ describe("Eliminación segura vs baja lógica según relaciones históricas", ()
       eq: vi.fn().mockResolvedValue({ error: null }),
     });
     mockSelect.mockReturnValue({
-      eq: vi.fn().mockResolvedValue({ count: conteoRelacionado, error: null }),
+      eq: vi.fn(() => ({
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { owner_id: null },
+          error: null,
+        }),
+        then: (resolver: (valor: { count: number; error: null }) => unknown) =>
+          resolver({ count: conteoRelacionado, error: null }),
+      })),
     });
     mockFrom.mockReturnValue({
       select: mockSelect,
@@ -238,23 +345,41 @@ describe("Eliminación segura vs baja lógica según relaciones históricas", ()
     });
   }
 
-  it("impide borrado físico de comunidad, centro, productor, temporada, vehículo y costos con historial y aplica baja lógica", async () => {
+  it("aplica baja lógica a comunidad, centro, temporada, vehículo y costos con historial", async () => {
     configurarMocksConRelaciones(2);
 
     const resCom = await eliminarComunidad(1);
     const resCen = await eliminarCentro(1);
-    const resProd = await eliminarProductor(1);
     const resTemp = await eliminarTemporada(1);
     const resVeh = await eliminarVehiculo(1);
     const resCos = await eliminarConfiguracionCostos(1);
 
-    for (const r of [resCom, resCen, resProd, resTemp, resVeh, resCos]) {
+    for (const r of [resCom, resCen, resTemp, resVeh, resCos]) {
       expect(r.ok).toBe(true);
       expect(r.mensaje.toLowerCase()).toContain("baja");
     }
 
     expect(mockDelete).not.toHaveBeenCalled();
-    expect(mockUpdate).toHaveBeenCalledTimes(6);
+    expect(mockUpdate).toHaveBeenCalledTimes(5);
+  });
+
+  it("el admin no edita datos personales del productor", async () => {
+    const res = await editarProductor();
+
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain("Mi perfil");
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("el admin no elimina productores con cargas o cuenta: los administra el propio productor", async () => {
+    configurarMocksConRelaciones(2);
+
+    const resProd = await eliminarProductor(1);
+
+    expect(resProd.ok).toBe(false);
+    expect(resProd.mensaje.toLowerCase()).toContain("no se puede eliminar");
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it("permite DELETE físico cuando no existen registros históricos relacionados", async () => {
@@ -270,12 +395,53 @@ describe("Eliminación segura vs baja lógica según relaciones históricas", ()
 describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetCurrentProfile.mockResolvedValue({
+      id: "usuario-A",
+      correo: "productor-a@ejemplo.com",
+      nombre: "Productor A",
+      rol: "usuario",
+      id_productor: 10,
+    });
   });
 
-  it("declararCarga inserta siempre con owner_id del usuario autenticado y estado pendiente", async () => {
+  function configurarProductorYTemporada(
+    productor: { id_productor: number; activo: boolean; owner_id: string | null },
+    temporadaActiva = true
+  ) {
+    mockFrom.mockImplementation((tabla: string) => {
+      if (tabla === "productor") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({ data: productor, error: null }),
+            })),
+          })),
+        };
+      }
+      if (tabla === "temporada") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id_temporada: 1, activo: temporadaActiva },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
+      return { insert: mockInsert };
+    });
+  }
+
+  it("declararCarga inserta con owner_id del propietario y estado pendiente", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "usuario-A" });
     mockInsert.mockResolvedValue({ error: null });
-    mockFrom.mockReturnValue({ insert: mockInsert });
+    configurarProductorYTemporada({
+      id_productor: 10,
+      activo: true,
+      owner_id: "usuario-A",
+    });
 
     const fd = new FormData();
     fd.set("id_productor", "10");
@@ -290,13 +456,63 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
       id_temporada: 1,
       cantidad_kg: 320,
       fecha_disponible: "2026-02-10",
+      observaciones: null,
       estado: "pendiente",
       owner_id: "usuario-A",
     });
   });
 
+  it("el admin no declara cargas a nombre de un productor", async () => {
+    mockGetCurrentProfile.mockResolvedValue({
+      id: "admin-1",
+      correo: "admin@ejemplo.com",
+      nombre: "Administrador",
+      rol: "administrador",
+      id_productor: null,
+    });
+    mockInsert.mockResolvedValue({ error: null });
+
+    const fd = new FormData();
+    fd.set("id_productor", "10");
+    fd.set("id_temporada", "1");
+    fd.set("cantidad_kg", "250");
+    fd.set("fecha_disponible", "2026-02-11");
+
+    const res = await declararCarga({ ok: false, mensaje: "" }, fd);
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain("Cada productor declara");
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it("rechaza declarar carga con productor inactivo sin intentar insertar", async () => {
+    mockInsert.mockResolvedValue({ error: null });
+    configurarProductorYTemporada({
+      id_productor: 10,
+      activo: false,
+      owner_id: "usuario-A",
+    });
+
+    const fd = new FormData();
+    fd.set("id_productor", "10");
+    fd.set("id_temporada", "1");
+    fd.set("cantidad_kg", "250");
+    fd.set("fecha_disponible", "2026-02-11");
+
+    const res = await declararCarga({ ok: false, mensaje: "" }, fd);
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain("inactivo");
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
   it("Usuario B no puede editar ni eliminar una carga perteneciente a Usuario A", async () => {
     mockGetCurrentUser.mockResolvedValue({ id: "usuario-B" });
+    mockGetCurrentProfile.mockResolvedValue({
+      id: "usuario-B",
+      correo: "productor-b@ejemplo.com",
+      nombre: "Productor B",
+      rol: "usuario",
+      id_productor: 20,
+    });
     mockFrom.mockReturnValue({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({

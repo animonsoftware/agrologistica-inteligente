@@ -8,6 +8,7 @@ type VehiculoFila = Vehiculo & {
   tipo_combustible: "diesel" | "gasolina" | "gnv" | "electrico";
   consumo_litros_100km: number;
   activo: boolean;
+  owner_id: string | null;
 };
 
 const COLUMNAS: ColumnaModulo<VehiculoFila>[] = [
@@ -32,6 +33,11 @@ const COLUMNAS: ColumnaModulo<VehiculoFila>[] = [
     renderizar: (v) => Number(v.costo_por_km).toFixed(2),
   },
   { clave: "estado", encabezado: "Operación", renderizar: (v) => v.estado },
+  {
+    clave: "owner_id",
+    encabezado: "Titular",
+    renderizar: (v) => (v.owner_id ? "Productor" : "Flota base"),
+  },
 ];
 
 const CAMPOS: DefinicionCampo<VehiculoFila>[] = [
@@ -82,6 +88,8 @@ export function ModuloVehiculos({ registros }: { registros: VehiculoFila[] }) {
         { valor: "mantenimiento", etiqueta: "Mantenimiento" },
       ]}
       obtenerValorFiltroExtra={(v) => v.estado}
+      puedeEditar={(v) => v.owner_id === null}
+      puedeEliminar={(v) => v.owner_id === null}
       accionCrear={crearVehiculo}
       accionEditar={editarVehiculo}
       accionEliminar={eliminarVehiculo}

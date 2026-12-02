@@ -16,6 +16,8 @@ export interface Comunidad {
   nombre: string;
   latitud: number;
   longitud: number;
+  region?: string | null;
+  zona?: string | null;
 }
 
 export interface CentroAcopio {

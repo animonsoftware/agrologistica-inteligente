@@ -24,8 +24,37 @@ export async function crearTemporada(
   }
 
   const supabase = await createClient();
+  let idAnterior: number | null = null;
+  if (parsed.data.activo) {
+    const { data: anterior } = await supabase
+      .from("temporada")
+      .select("id_temporada")
+      .eq("activo", true)
+      .maybeSingle();
+    idAnterior = anterior?.id_temporada ?? null;
+
+    const { error: errorDesactivar } = await supabase
+      .from("temporada")
+      .update({ activo: false })
+      .eq("activo", true);
+    if (errorDesactivar) {
+      return {
+        ok: false,
+        mensaje: "No se pudo desactivar la temporada anterior: " + errorDesactivar.message,
+      };
+    }
+  }
+
   const { error } = await supabase.from("temporada").insert(parsed.data);
-  if (error) return { ok: false, mensaje: "Error al guardar temporada: " + error.message };
+  if (error) {
+    if (idAnterior !== null) {
+      await supabase
+        .from("temporada")
+        .update({ activo: true })
+        .eq("id_temporada", idAnterior);
+    }
+    return { ok: false, mensaje: "Error al guardar temporada: " + error.message };
+  }
 
   revalidatePath("/admin/temporadas");
   return { ok: true, mensaje: "Temporada creada correctamente." };
@@ -50,11 +79,42 @@ export async function editarTemporada(
   }
 
   const supabase = await createClient();
+  let idAnterior: number | null = null;
+  if (parsed.data.activo) {
+    const { data: anterior } = await supabase
+      .from("temporada")
+      .select("id_temporada")
+      .eq("activo", true)
+      .neq("id_temporada", id)
+      .maybeSingle();
+    idAnterior = anterior?.id_temporada ?? null;
+
+    const { error: errorDesactivar } = await supabase
+      .from("temporada")
+      .update({ activo: false })
+      .eq("activo", true)
+      .neq("id_temporada", id);
+    if (errorDesactivar) {
+      return {
+        ok: false,
+        mensaje: "No se pudo desactivar la temporada anterior: " + errorDesactivar.message,
+      };
+    }
+  }
+
   const { error } = await supabase
     .from("temporada")
     .update(parsed.data)
     .eq("id_temporada", id);
-  if (error) return { ok: false, mensaje: "Error al actualizar temporada: " + error.message };
+  if (error) {
+    if (idAnterior !== null) {
+      await supabase
+        .from("temporada")
+        .update({ activo: true })
+        .eq("id_temporada", idAnterior);
+    }
+    return { ok: false, mensaje: "Error al actualizar temporada: " + error.message };
+  }
 
   revalidatePath("/admin/temporadas");
   return { ok: true, mensaje: "Temporada actualizada correctamente." };

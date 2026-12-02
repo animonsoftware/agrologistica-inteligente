@@ -4,13 +4,22 @@ import { GestorCatalogo, type ColumnaModulo, type DefinicionCampo, type OpcionCa
 import { crearProductor, editarProductor, eliminarProductor } from "@/lib/actions/productores";
 import type { Productor } from "@/lib/types/dominio";
 
-type ProductorFila = Productor & { comunidad_nombre: string; activo: boolean };
+type ProductorFila = Productor & {
+  comunidad_nombre: string;
+  activo: boolean;
+  owner_id: string | null;
+};
 
 const COLUMNAS: ColumnaModulo<ProductorFila>[] = [
-  { clave: "ci", encabezado: "CI", renderizar: (p) => p.ci },
+  { clave: "ci", encabezado: "CI", renderizar: (p) => p.ci || "— (sin completar)" },
   { clave: "nombre", encabezado: "Nombre", renderizar: (p) => p.nombre },
   { clave: "comunidad_nombre", encabezado: "Comunidad", renderizar: (p) => p.comunidad_nombre },
   { clave: "telefono", encabezado: "Teléfono", renderizar: (p) => p.telefono ?? "—" },
+  {
+    clave: "owner_id",
+    encabezado: "Titular",
+    renderizar: (p) => (p.owner_id ? "Con cuenta" : "Sin cuenta"),
+  },
 ];
 
 export function ModuloProductores({
@@ -40,6 +49,8 @@ export function ModuloProductores({
       filtroExtraEtiqueta="Comunidad"
       filtroExtraOpciones={comunidades}
       obtenerValorFiltroExtra={(p) => String(p.id_comunidad)}
+      puedeEditar={() => false}
+      puedeEliminar={(p) => p.owner_id === null}
       accionCrear={crearProductor}
       accionEditar={editarProductor}
       accionEliminar={eliminarProductor}

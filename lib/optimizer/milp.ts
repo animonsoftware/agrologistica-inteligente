@@ -23,8 +23,8 @@
  *     + costos fijos por vehículo utilizado (chofer + ayudantes × pago).
  *
  * Estados devueltos:
- *   "OPTIMAL"    — HiGHS prueba optimalidad global → es_optima: "probada"
- *   "FEASIBLE"   — solución incumbente, time_limit agotado → es_optima: false
+ *   "OPTIMAL"    — HiGHS reporta Optimal con gap cerrado → es_optima: "probada"
+ *   "FEASIBLE"   — solución incumbente sin cierre de gap → es_optima: false
  *   "INFEASIBLE" — no existe asignación factible → es_optima: false
  *   "TIME_LIMIT" — tiempo agotado sin solución incumbente → es_optima: false
  *   "ERROR"      — excepción o estado desconocido → es_optima: false
@@ -40,7 +40,14 @@ import type {
   SalidaSolver,
   VehiculoSolver,
 } from "@/lib/validations/optimizer";
-import { redondear2 } from "@/lib/optimizer/costos";
+import {
+  costoCombustiblePorKm,
+  desgloseAyudantesRecorrido,
+  redondear2,
+  type ConfigAyudantes,
+  type ConfigCombustible,
+  type ModeloCombustible,
+} from "@/lib/optimizer/costos";
 
 // ── Tipos expuestos ───────────────────────────────────────────────────────────
 
@@ -58,32 +65,23 @@ export interface SalidaMILP extends SalidaSolver {
   costo_total_bs: number;
   costo_baseline_heuristico: number | null;
   ahorro_vs_baseline: number | null;
+  ahorro_porcentual_vs_baseline: number | null;
   justificacion_es: string;
 }
 
-export interface ConfigCostosMILP {
-  /** Precio del litro de diésel en Bs. */
-  precio_diesel_litro: number;
-  /** Precio del litro de gasolina en Bs. */
-  precio_gasolina_litro: number;
-  /** Precio del m³ de GNV en Bs. */
-  precio_gnv_m3: number;
+export interface ConfigCostosMILP extends ConfigCombustible, ConfigAyudantes {
   /** Costo de mantenimiento base Bs/km (se usa si vehiculo.mantenimiento_por_km es 0). */
   mantenimiento_base_km: number;
   /** Costo del chofer Bs/viaje (se usa si vehiculo.costo_chofer_recorrido es 0). */
   costo_chofer_recorrido: number;
-  /** Costo de cada ayudante Bs/viaje. */
-  costo_ayudante_recorrido: number;
-  /** Número de ayudantes por vehículo (cota si no viene del vehículo). */
-  cantidad_ayudantes: number;
-  /** Consumo en L/100km por defecto si el vehículo no lo tiene. */
-  consumo_litros_100km_defecto: number;
 }
 
 /** Propiedades extendidas que provienen de la tabla vehiculo (migración 10). */
-export interface VehiculoMILP extends VehiculoSolver {
+export interface VehiculoMILP
+  extends Omit<VehiculoSolver, "combustible_por_km" | "cantidad_ayudantes"> {
   tipo_combustible?: string; // "gasolina" | "diesel" | "gnv"
   consumo_litros_100km?: number;
+  combustible_por_km?: number;
   cantidad_ayudantes?: number;
   estado?: string; // "disponible" | "ocupado" | ...
 }
@@ -99,31 +97,14 @@ interface ResultadoHiGHS {
 
 // ── Helpers de costo ──────────────────────────────────────────────────────────
 
-function precioPorUnidadCombustible(
-  tipo: string | undefined,
-  cfg: ConfigCostosMILP
-): number {
-  switch ((tipo ?? "gasolina").toLowerCase()) {
-    case "diesel":
-    case "diésel":
-      return cfg.precio_diesel_litro;
-    case "gnv":
-      return cfg.precio_gnv_m3;
-    default:
-      return cfg.precio_gasolina_litro;
-  }
-}
-
 /** Costo variable en Bs/km para un vehículo dado. */
 function cvKm(v: VehiculoMILP, cfg: ConfigCostosMILP): number {
-  const precio = precioPorUnidadCombustible(v.tipo_combustible, cfg);
-  const consumo = v.consumo_litros_100km ?? cfg.consumo_litros_100km_defecto;
-  const costoKmComb = precio * (consumo / 100);
+  const { costo_por_km } = costoCombustiblePorKm(v, cfg);
   const mantKm =
     v.mantenimiento_por_km > 0
       ? v.mantenimiento_por_km
       : cfg.mantenimiento_base_km;
-  return costoKmComb + mantKm;
+  return costo_por_km + mantKm;
 }
 
 /** Costo fijo en Bs al utilizar el vehículo (chofer + ayudantes). */
@@ -132,12 +113,34 @@ function cfijo(v: VehiculoMILP, cfg: ConfigCostosMILP): number {
     v.costo_chofer_recorrido > 0
       ? v.costo_chofer_recorrido
       : cfg.costo_chofer_recorrido;
-  const nAyud = v.cantidad_ayudantes ?? cfg.cantidad_ayudantes;
-  const pagAyud =
-    v.costo_ayudantes_recorrido > 0
-      ? v.costo_ayudantes_recorrido
-      : cfg.costo_ayudante_recorrido;
-  return chofer + nAyud * pagAyud;
+  return chofer + desgloseAyudantesRecorrido(v, cfg).total;
+}
+
+function resumenModeloCombustible(
+  vehiculos: VehiculoMILP[],
+  cfg: ConfigCostosMILP
+): string {
+  const disponibles = vehiculos.filter(
+    (v) => !v.estado || v.estado === "disponible"
+  );
+  const conteo = new Map<ModeloCombustible, number>();
+  for (const v of disponibles) {
+    const modelo = costoCombustiblePorKm(v, cfg).modelo;
+    conteo.set(modelo, (conteo.get(modelo) ?? 0) + 1);
+  }
+
+  const etiquetas: Record<ModeloCombustible, string> = {
+    costo_por_km_declarado: "costo por km declarado en la tarifa (Bs/km)",
+    precio_por_consumo: "precio por unidad × consumo/100 (Bs/km)",
+  };
+  const partes = [...conteo.entries()].map(
+    ([modelo, cantidad]) => `${etiquetas[modelo]} en ${cantidad} vehículo(s)`
+  );
+
+  if (partes.length === 0) {
+    return "Modelo de combustible: sin vehículos disponibles para aplicar.";
+  }
+  return `Modelo de combustible: ${partes.join("; ")}. No se suman ambos modelos en un mismo vehículo.`;
 }
 
 // ── Validación previa al MILP ─────────────────────────────────────────────────
@@ -500,25 +503,17 @@ function extraerRutasDesdeColumnas(
     distTotalKm = redondear2(distTotalKm);
 
     // Costo desglosado
-    const cv = cvKm(v, cfg);
-    const precioUnidad = precioPorUnidadCombustible(v.tipo_combustible, cfg);
-    const consumo = v.consumo_litros_100km ?? cfg.consumo_litros_100km_defecto;
-    const combustible = redondear2((precioUnidad * (consumo / 100)) * distTotalKm);
+    const { costo_por_km: costoCombustibleKm } = costoCombustiblePorKm(v, cfg);
+    const combustible = redondear2(costoCombustibleKm * distTotalKm);
     const mantenimiento = redondear2(
       (v.mantenimiento_por_km > 0 ? v.mantenimiento_por_km : cfg.mantenimiento_base_km) *
         distTotalKm
     );
-    void cv;
     const chofer =
       v.costo_chofer_recorrido > 0
         ? v.costo_chofer_recorrido
         : cfg.costo_chofer_recorrido;
-    const nAyud = v.cantidad_ayudantes ?? cfg.cantidad_ayudantes;
-    const pagAyud =
-      v.costo_ayudantes_recorrido > 0
-        ? v.costo_ayudantes_recorrido
-        : cfg.costo_ayudante_recorrido;
-    const ayudantes = redondear2(nAyud * pagAyud);
+    const ayudantes = desgloseAyudantesRecorrido(v, cfg).total;
     const total = redondear2(combustible + mantenimiento + chofer + ayudantes);
 
     rutas.push({
@@ -624,7 +619,7 @@ export async function resolverMILP(
 
     resultado = highs.solve(lpString, {
       time_limit: timeLimitSeg,
-      mip_rel_gap: 0.001, // detiene al 0.1% de gap relativo
+      mip_rel_gap: 0,
     } as Record<string, unknown>);
   } catch (err) {
     return _salidaError(
@@ -636,6 +631,14 @@ export async function resolverMILP(
   }
 
   const tiempoMs = Math.round(performance.now() - t0);
+  const gapCrudo = resultado.Info?.MipGap ?? null;
+  const gap =
+    gapCrudo !== null && Number.isFinite(gapCrudo)
+      ? redondear2(gapCrudo * 100)
+      : null;
+  const gapCerrado =
+    gapCrudo === null || (Number.isFinite(gapCrudo) && gapCrudo <= 0);
+  const textoGap = `Gap reportado por HiGHS: ${gap !== null ? `${gap.toFixed(2)}%` : "no disponible"}.`;
 
   // 4. Mapear estado
   let estadoMILP: EstadoMILP;
@@ -643,8 +646,8 @@ export async function resolverMILP(
 
   switch (resultado.Status) {
     case "Optimal":
-      estadoMILP = "OPTIMAL";
-      esOptima = "probada";
+      estadoMILP = gapCerrado ? "OPTIMAL" : "FEASIBLE";
+      esOptima = gapCerrado ? "probada" : false;
       break;
     case "Infeasible":
       estadoMILP = "INFEASIBLE";
@@ -679,15 +682,16 @@ export async function resolverMILP(
         },
       ],
       estado_milp: "INFEASIBLE",
-      gap_porcentual: null,
+      gap_porcentual: gap,
       tiempo_ms: tiempoMs,
       costo_total_bs: 0,
       costo_baseline_heuristico: costoBaseline,
       ahorro_vs_baseline: null,
+      ahorro_porcentual_vs_baseline: null,
       justificacion_es:
         "El solver HiGHS demostró que no existe ninguna solución factible con los datos actuales. " +
         "Verifique que la suma de capacidades de vehículos disponibles supere la demanda total y " +
-        "que la matriz de distancias esté completa.",
+        `que la matriz de distancias esté completa. ${textoGap}`,
     };
   }
 
@@ -704,7 +708,8 @@ export async function resolverMILP(
         },
       ],
       t0,
-      costoBaseline
+      costoBaseline,
+      gap
     );
   }
 
@@ -723,14 +728,16 @@ export async function resolverMILP(
     rutas.reduce((s, r) => s + r.desglose_costo.total, 0)
   );
 
-  const gap =
-    resultado.Info?.MipGap != null
-      ? redondear2(resultado.Info.MipGap * 100)
-      : null;
-
   const ahorro =
-    costoBaseline !== null
+    costoBaseline !== null && Number.isFinite(costoBaseline)
       ? redondear2(costoBaseline - costoTotal)
+      : null;
+  const ahorroPct =
+    ahorro !== null &&
+    costoBaseline !== null &&
+    Number.isFinite(costoBaseline) &&
+    costoBaseline > 0
+      ? redondear2((ahorro / costoBaseline) * 100)
       : null;
 
   // 6. No asignadas (comunidades sin ruta extraída)
@@ -756,6 +763,7 @@ export async function resolverMILP(
     costo_total_bs: costoTotal,
     costo_baseline_heuristico: costoBaseline,
     ahorro_vs_baseline: ahorro,
+    ahorro_porcentual_vs_baseline: ahorroPct,
     justificacion_es: _justificacion(
       estadoMILP,
       esOptima,
@@ -763,8 +771,10 @@ export async function resolverMILP(
       costoTotal,
       costoBaseline,
       ahorro,
+      ahorroPct,
       tiempoMs,
-      gap
+      gap,
+      resumenModeloCombustible(vehiculos, cfg)
     ),
   };
 }
@@ -775,8 +785,10 @@ function _salidaError(
   estado: EstadoMILP,
   errores: { codigo: string; mensaje: string }[],
   t0: number,
-  costoBaseline: number | null
+  costoBaseline: number | null,
+  gap: number | null = null
 ): SalidaMILP {
+  const textoGap = `Gap reportado por HiGHS: ${gap !== null ? `${gap.toFixed(2)}%` : "no disponible"}.`;
   return {
     factible: false,
     algoritmo: "MILP-HiGHS",
@@ -785,12 +797,13 @@ function _salidaError(
     no_asignadas: [],
     errores,
     estado_milp: estado,
-    gap_porcentual: null,
+    gap_porcentual: gap,
     tiempo_ms: Math.round(performance.now() - t0),
     costo_total_bs: 0,
     costo_baseline_heuristico: costoBaseline,
     ahorro_vs_baseline: null,
-    justificacion_es: errores.map((e) => e.mensaje).join(" "),
+    ahorro_porcentual_vs_baseline: null,
+    justificacion_es: `${errores.map((e) => e.mensaje).join(" ")} ${textoGap}`,
   };
 }
 
@@ -801,27 +814,30 @@ function _justificacion(
   costoTotal: number,
   costoBaseline: number | null,
   ahorro: number | null,
+  ahorroPct: number | null,
   tiempoMs: number,
-  gap: number | null
+  gap: number | null,
+  modeloCombustible: string
 ): string {
   const partes: string[] = [];
 
   if (esOptima === "probada") {
     partes.push(
-      `✅ Solución ÓPTIMA probada por HiGHS (MILP). Costo total: ${costoTotal.toFixed(2)} Bs.`
+      `Solución óptima probada por HiGHS (MILP, gap cerrado). Costo total: ${costoTotal.toFixed(2)} Bs.`
     );
   } else {
     partes.push(
-      `⚠️ Solución factible (HiGHS no completó la prueba de optimalidad — ${estado}). Costo: ${costoTotal.toFixed(2)} Bs.`
+      `Solución MILP factible sin prueba de optimalidad global (estado ${estado}). Costo: ${costoTotal.toFixed(2)} Bs.`
     );
   }
 
+  partes.push(modeloCombustible);
   partes.push(`${rutas.length} vehículo(s) utilizado(s).`);
 
   for (const r of rutas) {
     const des = r.desglose_costo;
     partes.push(
-      `  • Vehículo ${r.id_vehiculo}: ${r.secuencia_comunidades.length} comunidad(es), ` +
+      `Vehículo ${r.id_vehiculo}: ${r.secuencia_comunidades.length} comunidad(es), ` +
         `${r.demanda_total_kg} kg, ${r.distancia_total_km} km, ` +
         `${des.total.toFixed(2)} Bs (comb: ${des.combustible.toFixed(2)}, ` +
         `mant: ${des.mantenimiento.toFixed(2)}, chofer: ${des.chofer.toFixed(2)}, ` +
@@ -829,23 +845,29 @@ function _justificacion(
     );
   }
 
-  if (gap !== null) {
-    partes.push(`Gap de optimalidad: ${gap.toFixed(2)}%.`);
-  }
+  partes.push(
+    `Gap reportado por HiGHS: ${gap !== null ? `${gap.toFixed(2)}%` : "no disponible"}.`
+  );
 
   if (costoBaseline !== null && ahorro !== null) {
+    const textoPorcentaje =
+      ahorroPct !== null
+        ? `${ahorroPct.toFixed(2)}% del costo baseline`
+        : "porcentaje no calculable";
     if (ahorro > 0) {
       partes.push(
-        `Ahorro frente a heurística Clarke-Wright: ${ahorro.toFixed(2)} Bs ` +
-          `(${((ahorro / costoBaseline) * 100).toFixed(1)}%).`
+        `Ahorro absoluto frente a la heurística Clarke-Wright: ${ahorro.toFixed(2)} Bs ` +
+          `(${textoPorcentaje}).`
       );
     } else if (ahorro < 0) {
       partes.push(
-        `Nota: la heurística obtuvo ${Math.abs(ahorro).toFixed(2)} Bs menos. ` +
-          `Puede deberse a diferencias en el modelo de costos.`
+        `La heurística Clarke-Wright obtuvo ${Math.abs(ahorro).toFixed(2)} Bs menos ` +
+          `(${textoPorcentaje}).`
       );
     } else {
-      partes.push("El costo MILP coincide con el de la heurística.");
+      partes.push(
+        `El costo MILP coincide con el de la heurística Clarke-Wright (0.00 Bs, 0.00% de diferencia).`
+      );
     }
   }
 

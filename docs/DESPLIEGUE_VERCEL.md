@@ -41,18 +41,54 @@ Configurar en **Vercel → Project Settings → Environment Variables** diferenc
 |---|---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Pública | URL proyecto dev/demo | URL proyecto staging/demo | URL proyecto prod | Segura para cliente; protegida por Auth/RLS. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Pública | Anon key dev/demo | Anon key staging/demo | Anon key prod | Nunca usar `service_role` aquí. |
-| `NEXT_PUBLIC_APP_URL` | Pública / OAuth | `http://localhost:3000` | URL Preview (`https://...vercel.app`) | Dominio de producción (`https://...`) | Debe coincidir con Redirect URLs en Supabase Auth. |
+| `NEXT_PUBLIC_APP_URL` | Pública / OAuth | `http://localhost:3000` | URL Preview (`https://...vercel.app`) | Dominio de producción (`https://...`) | Debe coincidir con Site URL y Redirect URLs en Supabase Auth. |
 | `OPENROUTESERVICE_API_KEY` | **Solo servidor** | Clave ORS dev (opcional) | Clave ORS preview (opcional) | Clave ORS prod | **Sin prefijo `NEXT_PUBLIC_`**. Leída solo en `lib/geo/openrouteservice.ts`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Solo servidor** | Clave de servicio dev | Clave de servicio staging | Clave de servicio prod | **Sin prefijo `NEXT_PUBLIC_`**. La consume `lib/supabase/admin.ts` en Server Actions; nunca se pasa al navegador ni se registra en logs. |
 
-### Secretos que NO deben agregarse al proyecto Next.js
-- **`SUPABASE_SERVICE_ROLE_KEY`**: no se usa en esta aplicación ni debe exponerse en Vercel Frontend/Client.
+`lib/supabase/admin.ts` crea el cliente con `createClient` de `@supabase/supabase-js` de forma diferida y lanza un error claro si falta `SUPABASE_SERVICE_ROLE_KEY`. El valor de ejemplo en `.env.example` es ficticio; los valores reales solo viven en `.env.local` (no versionado) y en la configuración del servidor de Vercel.
+
+### Secretos que NO deben exponerse al cliente
+
+- **`SUPABASE_SERVICE_ROLE_KEY`**: sí se configura en Vercel, pero únicamente como variable de servidor. Nunca con prefijo `NEXT_PUBLIC_`, nunca en props, logs ni bundles.
 - **Google OAuth Client Secret**: se configura exclusivamente en el dashboard de **Supabase Auth (Providers → Google)**, nunca en variables de entorno de Next.js.
 
 ---
 
-## 4. Checklist previo al despliegue
+## 4. Callback de Google OAuth
 
-1. Ejecutar las migraciones `sql/01` a `sql/12` en el proyecto Supabase destino (y `sql/13` solo en entorno DEMO separado).
-2. Configurar en Supabase Auth → URL Configuration las URLs de redirección (`/auth/callback` y `/restablecer`) para el dominio de Vercel.
-3. Verificar localmente `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build`.
-4. Confirmar que `highs.wasm` aparece en `.next/server/app/api/optimizar/route.js.nft.json` y que no hay secretos en `.next/static/`.
+1. Habilita Google en **Supabase Auth → Providers → Google** y carga Client ID / Client Secret de Google.
+2. En **Supabase Auth → URL Configuration**, define:
+   - Site URL = valor de `NEXT_PUBLIC_APP_URL`.
+   - Redirect URLs = `<APP_URL>/auth/callback`, `<APP_URL>/restablecer` y las equivalentes de preview.
+3. En Google Cloud, agrega como URI de redirección autorizada la URL de callback de Supabase (`https://<ref-proyecto>.supabase.co/auth/v1/callback`).
+4. `app/auth/callback/route.ts` intercambia el código PKCE, copia las cookies refrescadas en la redirección y valida el perfil en `public.perfiles`. Los perfiles inactivos se envían a `/login?error=usuario_inactivo`.
+
+---
+
+## 5. Migraciones SQL y administrador
+
+Ejecutar en el proyecto Supabase destino, en orden: `sql/01` → `sql/17`.
+
+- `sql/13_seed_demo.sql` y `sql/14_limpiar_demo.sql`: solo entorno DEMO separado.
+- `sql/15_reparar_perfiles_faltantes.sql`: repara perfiles ausentes y reaplica el trigger.
+- `sql/16_asegurar_perfil_actual.sql`: RPC de auto-provisión segura.
+- `sql/17_gestion_usuarios_administrador.sql`: columna `perfiles.activo`, RPC `vincular_productor_usuario` y revocación de `UPDATE (id_productor)` a `authenticated`. Sin esta migración, `/admin/administracion` no puede operar.
+
+El primer administrador se promueve manualmente en SQL Editor; el trigger de registro siempre crea perfiles con rol `usuario`:
+
+```sql
+UPDATE public.perfiles
+SET rol = 'administrador'
+WHERE correo = 'administrador@ejemplo.com';
+```
+
+---
+
+## 6. Checklist previo al despliegue
+
+1. Ejecutar las migraciones `sql/01` a `sql/17` en el proyecto Supabase destino (excluyendo `13`/`14` fuera de DEMO).
+2. Configurar las cinco variables de entorno listadas, con `SUPABASE_SERVICE_ROLE_KEY` solo en servidor.
+3. Configurar Site URL, Redirect URLs y el proveedor Google según la sección 4.
+4. Promover manualmente al menos una cuenta a `administrador` y comprobar que `/admin/administracion` muestra el estado `Activo`/`Inactivo`.
+5. Verificar localmente `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build`.
+6. Confirmar que `highs.wasm` aparece en `.next/server/app/api/optimizar/route.js.nft.json` y que no hay secretos en `.next/static/`.

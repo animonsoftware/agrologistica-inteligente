@@ -21,6 +21,8 @@ export async function crearComunidad(
     nombre: datos.get("nombre"),
     latitud: datos.get("latitud"),
     longitud: datos.get("longitud"),
+    region: datos.get("region"),
+    zona: datos.get("zona"),
     activo: true,
   });
   if (!parsed.success) {
@@ -28,7 +30,11 @@ export async function crearComunidad(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("comunidad").insert(parsed.data);
+  const { error } = await supabase.from("comunidad").insert({
+    ...parsed.data,
+    region: parsed.data.region?.trim() || null,
+    zona: parsed.data.zona?.trim() || null,
+  });
   if (error) return { ok: false, mensaje: "Error al guardar comunidad: " + error.message };
 
   revalidatePath("/admin/comunidades");
@@ -47,6 +53,8 @@ export async function editarComunidad(
     nombre: datos.get("nombre"),
     latitud: datos.get("latitud"),
     longitud: datos.get("longitud"),
+    region: datos.get("region"),
+    zona: datos.get("zona"),
     activo: datos.get("activo") !== "false",
   });
   if (!parsed.success) {
@@ -56,7 +64,11 @@ export async function editarComunidad(
   const supabase = await createClient();
   const { error } = await supabase
     .from("comunidad")
-    .update(parsed.data)
+    .update({
+      ...parsed.data,
+      region: parsed.data.region?.trim() || null,
+      zona: parsed.data.zona?.trim() || null,
+    })
     .eq("id_comunidad", id);
   if (error) return { ok: false, mensaje: "Error al actualizar comunidad: " + error.message };
 

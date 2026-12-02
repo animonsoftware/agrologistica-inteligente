@@ -35,34 +35,41 @@ export function TablaDatos<T>({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-forest/15 bg-white shadow-sm">
-      <table className="min-w-full divide-y divide-forest/10 text-left text-sm">
-        <thead className="bg-forest/5 text-xs font-semibold uppercase tracking-wide text-forest-dark">
-          <tr>
-            {columnas.map((col) => (
-              <th
-                key={col.clave}
-                scope="col"
-                className={`px-4 py-3 ${
-                  col.alineacion === "derecha"
-                    ? "text-right"
-                    : col.alineacion === "centro"
-                      ? "text-center"
-                      : "text-left"
-                }`}
-              >
-                {col.encabezado}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-forest/10 bg-white">
-          {datos.map((fila) => (
-            <tr key={claveFila(fila)} className="hover:bg-cream/60">
+    <div className="min-w-0">
+      <div className="grid gap-3 sm:hidden">
+        {datos.map((fila) => (
+          <article
+            key={claveFila(fila)}
+            className="min-w-0 rounded-xl border border-forest/15 bg-white p-4 shadow-sm"
+          >
+            <dl className="space-y-2 text-sm">
               {columnas.map((col) => (
-                <td
+                <div
                   key={col.clave}
-                  className={`whitespace-nowrap px-4 py-3 text-forest-dark ${
+                  className="flex min-w-0 items-start justify-between gap-3"
+                >
+                  <dt className="min-w-0 text-xs font-medium text-forest/65">
+                    {col.encabezado}
+                  </dt>
+                  <dd className="min-w-0 break-words text-right font-medium text-forest-dark">
+                    {col.renderizar(fila)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+
+      <div className="hidden max-w-full overflow-x-auto rounded-xl border border-forest/15 bg-white shadow-sm sm:block">
+        <table className="min-w-full divide-y divide-forest/10 text-left text-sm">
+          <thead className="bg-forest/5 text-xs font-semibold uppercase tracking-wide text-forest-dark">
+            <tr>
+              {columnas.map((col) => (
+                <th
+                  key={col.clave}
+                  scope="col"
+                  className={`whitespace-nowrap px-4 py-3 ${
                     col.alineacion === "derecha"
                       ? "text-right"
                       : col.alineacion === "centro"
@@ -70,13 +77,33 @@ export function TablaDatos<T>({
                         : "text-left"
                   }`}
                 >
-                  {col.renderizar(fila)}
-                </td>
+                  {col.encabezado}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-forest/10 bg-white">
+            {datos.map((fila) => (
+              <tr key={claveFila(fila)} className="hover:bg-cream/60">
+                {columnas.map((col) => (
+                  <td
+                    key={col.clave}
+                    className={`px-4 py-3 align-top text-forest-dark ${
+                      col.alineacion === "derecha"
+                        ? "text-right"
+                        : col.alineacion === "centro"
+                          ? "text-center"
+                          : "text-left"
+                    }`}
+                  >
+                    {col.renderizar(fila)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

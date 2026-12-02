@@ -60,6 +60,7 @@ interface SalidaMilpUi extends SalidaSolver {
   costo_total_bs?: number;
   costo_baseline_heuristico?: number | null;
   ahorro_vs_baseline?: number | null;
+  ahorro_porcentual_vs_baseline?: number | null;
   justificacion_es?: string;
 }
 
@@ -96,10 +97,15 @@ export function PanelOptimizar({
   const cargasFiltradas = idTemporada
     ? cargas.filter((c) => c.id_temporada === Number(idTemporada))
     : cargas;
+  const temporadaSinCargas = Boolean(idTemporada) && cargasFiltradas.length === 0;
 
   async function solicitarOptimizacion(persistir: boolean) {
     if (!idTemporada || !idCentro || !fecha) {
       setMensaje("Selecciona una fecha, temporada y centro de acopio.");
+      return;
+    }
+    if (temporadaSinCargas) {
+      setMensaje("La temporada seleccionada no tiene cargas pendientes elegibles.");
       return;
     }
     setEstado("ejecutando");
@@ -226,13 +232,19 @@ export function PanelOptimizar({
           <span className="font-semibold text-forest-dark">{cargasFiltradas.length}</span> ·
           Vehículos disponibles:{" "}
           <span className="font-semibold text-forest-dark">{vehiculos.length}</span>
+          {temporadaSinCargas ? (
+            <span className="mt-2 block font-medium text-amber-700">
+              La temporada seleccionada no tiene cargas pendientes elegibles. Registra
+              cargas o elige otra temporada.
+            </span>
+          ) : null}
         </div>
 
         {/* Selector de modo solver */}
         <div className="col-span-full">
           <p className="mb-1 text-xs font-medium text-forest-dark">Modo del solver</p>
-          <div className="flex gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-forest-dark">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-3">
+            <label className="flex min-w-0 cursor-pointer items-start gap-2 text-xs text-forest-dark">
               <input
                 type="radio"
                 name="modo"
@@ -244,10 +256,12 @@ export function PanelOptimizar({
               />
               <span>
                 <strong>MILP con HiGHS</strong>{" "}
-                <span className="text-forest/60">(óptimo probado, más lento)</span>
+                <span className="text-forest/60">
+                  (resuelve MILP; solo certifica optimalidad si HiGHS cierra el gap)
+                </span>
               </span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-forest-dark">
+            <label className="flex min-w-0 cursor-pointer items-start gap-2 text-xs text-forest-dark">
               <input
                 type="radio"
                 name="modo"
@@ -269,7 +283,14 @@ export function PanelOptimizar({
           <button
             type="button"
             onClick={() => solicitarOptimizacion(false)}
-            disabled={bloqueado || estado === "ejecutando" || !idTemporada || !idCentro || !fecha}
+            disabled={
+              bloqueado ||
+              estado === "ejecutando" ||
+              !idTemporada ||
+              !idCentro ||
+              !fecha ||
+              temporadaSinCargas
+            }
             className="rounded-lg bg-forest px-5 py-2 text-sm font-semibold text-white hover:bg-forest-dark disabled:opacity-50"
           >
             {estado === "ejecutando" ? "Calculando…" : "Calcular rutas"}
@@ -279,7 +300,7 @@ export function PanelOptimizar({
             <button
               type="button"
               onClick={() => solicitarOptimizacion(true)}
-              disabled={estado === "ejecutando"}
+              disabled={estado === "ejecutando" || temporadaSinCargas}
               className="rounded-lg border border-leaf bg-white px-5 py-2 text-sm font-semibold text-forest-dark hover:bg-leaf/10 disabled:opacity-50"
             >
               Guardar borrador (sin asignar cargas)

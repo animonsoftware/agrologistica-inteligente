@@ -52,6 +52,15 @@ function mensajeErrorUrl(codigo: string | null | undefined): string | null {
   if (codigo === "perfil_no_encontrado") {
     return "Tu cuenta no tiene un perfil asignado en el sistema. Contacta al administrador.";
   }
+  if (codigo === "perfil_rpc_error") {
+    return "No se pudo verificar tu perfil en Supabase. Intenta nuevamente o contacta al administrador.";
+  }
+  if (codigo === "sesion_no_iniciada") {
+    return "No se pudo iniciar la sesión. Vuelve a intentarlo.";
+  }
+  if (codigo === "usuario_inactivo") {
+    return "Tu cuenta está inactiva. Contacta al administrador para reactivarla.";
+  }
   if (codigo === "oauth_error") {
     return "No se pudo completar el inicio de sesión con Google.";
   }
@@ -210,7 +219,7 @@ export function FormularioAuthBase({
             tipo: "info",
             titulo: "Confirmación de correo pendiente",
             mensaje:
-              "Tu cuenta de productor fue creada con rol 'usuario'. Revisa tu correo electrónico para confirmar la cuenta antes de iniciar sesión.",
+              "Tu cuenta de productor fue creada con rol 'usuario' y un registro de productor asociado. Revisa tu correo electrónico para confirmar la cuenta; luego completa tu CI y comunidad en Mi perfil.",
           });
           setEsRegistro(false);
           setCargando(false);

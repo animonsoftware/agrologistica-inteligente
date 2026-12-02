@@ -78,6 +78,7 @@ const SALIDA_MILP_OPTIMAL: SalidaMILP = {
   costo_total_bs: 178.4,
   costo_baseline_heuristico: 200,
   ahorro_vs_baseline: 21.6,
+  ahorro_porcentual_vs_baseline: 10.8,
   justificacion_es: "Solución óptima probada.",
   rutas: [
     {
@@ -147,6 +148,7 @@ describe("construirAnalisisPlan — trazabilidad estricta al snapshot", () => {
       gap_porcentual: 4.5,
       costo_baseline_heuristico: null,
       ahorro_vs_baseline: null,
+      ahorro_porcentual_vs_baseline: null,
     };
 
     const analisis = construirAnalisisPlan(ENTRADA_BASE, salidaFeasible);

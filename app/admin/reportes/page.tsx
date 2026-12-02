@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { TarjetaEstadistica } from "@/components/ui/TarjetaEstadistica";
 import { TablaDatos, type ColumnaTabla } from "@/components/ui/TablaDatos";
+import { AlertaEstado } from "@/components/ui/AlertaEstado";
 import { BarChart3, Package, Route, Truck } from "lucide-react";
 
 type FilaComunidadReporte = {
@@ -53,21 +54,25 @@ const COLUMNAS_VEHICULO: ColumnaTabla<FilaCostoVehiculo>[] = [
 export default async function ReportesPage() {
   const supabase = await createClient();
 
-  const [
-    { data: cargas },
-    { data: rutas },
-  ] = await Promise.all([
+  const [cargasRes, rutasRes] = await Promise.all([
     supabase.from("carga").select("cantidad_kg, estado, id_productor, productor(id_comunidad, comunidad(nombre))"),
     supabase.from("ruta").select("distancia_total_km, costo_total, id_vehiculo, vehiculo(placa)"),
   ]);
 
-  // KPIs globales
+  const erroresConsulta = [
+    cargasRes.error ? `Cargas: ${cargasRes.error.message}` : null,
+    rutasRes.error ? `Rutas: ${rutasRes.error.message}` : null,
+  ].filter((e): e is string => Boolean(e));
+
+  const cargas = cargasRes.data;
+  const rutas = rutasRes.data;
+
   const totalKgPendientes = (cargas ?? [])
     .filter((c) => c.estado === "pendiente")
-    .reduce((s, c) => s + c.cantidad_kg, 0);
+    .reduce((s, c) => s + Number(c.cantidad_kg), 0);
   const totalRutas = (rutas ?? []).length;
-  const costoTotal = (rutas ?? []).reduce((s, r) => s + r.costo_total, 0);
-  const kmTotal = (rutas ?? []).reduce((s, r) => s + r.distancia_total_km, 0);
+  const costoTotal = (rutas ?? []).reduce((s, r) => s + Number(r.costo_total), 0);
+  const kmTotal = (rutas ?? []).reduce((s, r) => s + Number(r.distancia_total_km), 0);
 
   // Cargas por comunidad
   const mapaComunidad = new Map<string, FilaComunidadReporte>();
@@ -76,7 +81,7 @@ export default async function ReportesPage() {
     const com = prod ? (Array.isArray(prod.comunidad) ? prod.comunidad[0] : prod.comunidad) : null;
     const nombre: string = (com as { nombre: string } | null)?.nombre ?? "Sin comunidad";
     const actual = mapaComunidad.get(nombre) ?? { nombre, total_kg: 0, cantidad_cargas: 0 };
-    actual.total_kg += c.cantidad_kg;
+    actual.total_kg += Number(c.cantidad_kg);
     actual.cantidad_cargas += 1;
     mapaComunidad.set(nombre, actual);
   }
@@ -89,8 +94,8 @@ export default async function ReportesPage() {
     const placa: string = (veh as { placa: string } | null)?.placa ?? "—";
     const actual = mapaVehiculo.get(placa) ?? { placa, rutas: 0, km_total: 0, costo_total: 0 };
     actual.rutas += 1;
-    actual.km_total += r.distancia_total_km;
-    actual.costo_total += r.costo_total;
+    actual.km_total += Number(r.distancia_total_km);
+    actual.costo_total += Number(r.costo_total);
     mapaVehiculo.set(placa, actual);
   }
   const reporteVehiculos = Array.from(mapaVehiculo.values()).sort((a, b) => b.costo_total - a.costo_total);
@@ -101,6 +106,14 @@ export default async function ReportesPage() {
         titulo="Reportes operativos"
         descripcion="Resumen de cargas, rutas y costos por comunidad y vehículo."
       />
+
+      {erroresConsulta.length > 0 ? (
+        <AlertaEstado
+          tipo="error"
+          titulo="Error al cargar reportes"
+          mensaje={erroresConsulta.join(" ")}
+        />
+      ) : null}
 
       <section aria-label="Indicadores globales" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <TarjetaEstadistica
@@ -113,7 +126,7 @@ export default async function ReportesPage() {
         <TarjetaEstadistica
           titulo="Rutas generadas"
           valor={totalRutas}
-          descripcion="Total de planes ejecutados"
+          descripcion="Rutas registradas en el sistema"
           icono={<Route className="h-5 w-5" />}
         />
         <TarjetaEstadistica

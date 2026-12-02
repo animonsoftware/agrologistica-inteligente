@@ -6,21 +6,21 @@ export default function HomePage() {
   return (
     <div className="flex min-h-screen flex-col bg-cream">
       <header className="border-b border-castana/15 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <EmblemaCastana className="h-9 w-9 shrink-0" />
-            <div>
-              <span className="block text-sm font-bold leading-tight text-forest-dark sm:text-base">
+            <div className="min-w-0">
+              <span className="block break-words text-sm font-bold leading-tight text-forest-dark sm:text-base">
                 AgroLogística Inteligente
               </span>
-              <span className="block text-[11px] font-medium text-castana">
+              <span className="block break-words text-[11px] font-medium text-castana">
                 Castaña Amazónica · Riberalta, Bolivia
               </span>
             </div>
           </div>
           <Link
             href="/login"
-            className="rounded-lg bg-forest-dark px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-castana"
+            className="shrink-0 rounded-lg bg-forest-dark px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-castana"
           >
             Iniciar sesión
           </Link>
@@ -89,7 +89,7 @@ export default function HomePage() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-cream/75">Motor de ruteo</dt>
-                <dd className="font-semibold text-white">Clarke-Wright + 2-opt</dd>
+                <dd className="font-semibold text-white">HiGHS MILP + Clarke-Wright</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-cream/75">Nodos</dt>

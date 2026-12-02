@@ -16,6 +16,18 @@ export const esquemaComunidad = z.object({
     .number()
     .min(-180, "La longitud debe estar entre -180 y 180.")
     .max(180, "La longitud debe estar entre -180 y 180."),
+  region: z
+    .string()
+    .trim()
+    .max(80, "La región no puede superar 80 caracteres.")
+    .optional()
+    .nullable(),
+  zona: z
+    .string()
+    .trim()
+    .max(80, "La zona no puede superar 80 caracteres.")
+    .optional()
+    .nullable(),
   activo: z.boolean().default(true),
 });
 
@@ -130,7 +142,88 @@ export const esquemaCarga = z.object({
   fecha_disponible: z
     .string()
     .regex(FECHA_ISO, "Fecha disponible inválida (AAAA-MM-DD)."),
+  observaciones: z
+    .string()
+    .trim()
+    .max(500, "Las observaciones no pueden superar 500 caracteres.")
+    .optional()
+    .nullable(),
 });
+
+export const esquemaMiProductor = z.object({
+  ci: z
+    .string()
+    .trim()
+    .min(5, "El CI debe tener al menos 5 caracteres.")
+    .max(15, "El CI no puede superar 15 caracteres."),
+  nombre: z
+    .string()
+    .trim()
+    .min(2, "El nombre debe tener al menos 2 caracteres.")
+    .max(80, "El nombre no puede superar 80 caracteres."),
+  telefono: z
+    .string()
+    .trim()
+    .max(15, "El teléfono no puede superar 15 caracteres.")
+    .optional()
+    .nullable(),
+  id_comunidad: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona una comunidad."),
+});
+
+export const esquemaVehiculoPropio = z
+  .object({
+    placa: z
+      .string()
+      .trim()
+      .min(4, "La placa debe tener al menos 4 caracteres.")
+      .max(10, "La placa no puede superar 10 caracteres."),
+    capacidad_kg: z.coerce
+      .number()
+      .positive("La capacidad debe ser mayor a 0 kg."),
+    estado: z.enum(["disponible", "en_ruta", "mantenimiento"]),
+    tipo_vehiculo: z.enum([
+      "camion",
+      "camioneta",
+      "volquete",
+      "motocicleta",
+      "otro",
+    ]),
+    tipo_combustible: z.enum(["diesel", "gasolina", "gnv", "electrico"]),
+    consumo_litros_100km: z.coerce
+      .number()
+      .positive("El consumo (L/100km) debe ser mayor a 0."),
+    precio_combustible_litro: z.coerce
+      .number()
+      .nonnegative("El precio del combustible no puede ser negativo."),
+    mantenimiento_por_km: z.coerce
+      .number()
+      .nonnegative("El mantenimiento por km no puede ser negativo."),
+    costo_chofer_recorrido: z.coerce
+      .number()
+      .nonnegative("El pago del chofer no puede ser negativo."),
+    costo_ayudantes_recorrido: z.coerce
+      .number()
+      .nonnegative("El pago por ayudante no puede ser negativo."),
+    cantidad_ayudantes: z.coerce
+      .number()
+      .int("La cantidad de ayudantes debe ser un número entero.")
+      .min(0, "La cantidad de ayudantes no puede ser negativa.")
+      .max(10, "La cantidad de ayudantes no puede superar 10."),
+  })
+  .refine(
+    (d) =>
+      d.precio_combustible_litro * (d.consumo_litros_100km / 100) +
+        d.mantenimiento_por_km >
+      0,
+    {
+      message:
+        "El costo por km debe ser mayor a 0: declara precio de combustible o mantenimiento.",
+      path: ["precio_combustible_litro"],
+    }
+  );
 
 export const esquemaConfiguracionCostos = z.object({
   nombre: z

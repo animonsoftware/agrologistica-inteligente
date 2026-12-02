@@ -53,40 +53,48 @@ export type ComunidadSolver = z.infer<typeof esquemaComunidadSolver>;
 export type VehiculoSolver = z.infer<typeof esquemaVehiculoSolver>;
 export type DistanciaSolver = z.infer<typeof esquemaDistanciaSolver>;
 
-export interface DesgloseCostoRuta {
-  combustible: number;
-  mantenimiento: number;
-  chofer: number;
-  ayudantes: number;
-  otros?: number;
-  total: number;
-}
+export const esquemaDesgloseCostoRuta = z.object({
+  combustible: z.number(),
+  mantenimiento: z.number(),
+  chofer: z.number(),
+  ayudantes: z.number(),
+  otros: z.number().optional(),
+  total: z.number(),
+});
 
-export interface RutaGenerada {
-  id_vehiculo: number;
-  id_centro: number;
-  fecha: string;
-  secuencia_nodos: string[];
-  secuencia_comunidades: number[];
-  distancia_total_km: number;
-  tiempo_total_min: number | null;
-  desglose_costo: DesgloseCostoRuta;
-  cargas_asignadas: number[];
-  demanda_total_kg: number;
-}
+export const esquemaRutaGenerada = z.object({
+  id_vehiculo: z.number().int().positive(),
+  id_centro: z.number().int().positive(),
+  fecha: z.string(),
+  secuencia_nodos: z.array(z.string()),
+  secuencia_comunidades: z.array(z.number().int().positive()),
+  distancia_total_km: z.number(),
+  tiempo_total_min: z.number().int().positive().nullable(),
+  desglose_costo: esquemaDesgloseCostoRuta,
+  cargas_asignadas: z.array(z.number().int().positive()),
+  demanda_total_kg: z.number(),
+});
 
-export interface SalidaSolver {
-  factible: boolean;
-  algoritmo: string;
-  es_optima: false | "probada";
-  rutas: RutaGenerada[];
-  no_asignadas: Array<{
-    id_comunidad: number;
-    demanda_kg: number;
-    motivo: string;
-  }>;
-  errores: Array<{
-    codigo: string;
-    mensaje: string;
-  }>;
-}
+export const esquemaSalidaSolver = z.object({
+  factible: z.boolean(),
+  algoritmo: z.string(),
+  es_optima: z.union([z.literal(false), z.literal("probada")]),
+  rutas: z.array(esquemaRutaGenerada),
+  no_asignadas: z.array(
+    z.object({
+      id_comunidad: z.number().int().positive(),
+      demanda_kg: z.number(),
+      motivo: z.string(),
+    })
+  ),
+  errores: z.array(
+    z.object({
+      codigo: z.string(),
+      mensaje: z.string(),
+    })
+  ),
+});
+
+export type DesgloseCostoRuta = z.infer<typeof esquemaDesgloseCostoRuta>;
+export type RutaGenerada = z.infer<typeof esquemaRutaGenerada>;
+export type SalidaSolver = z.infer<typeof esquemaSalidaSolver>;

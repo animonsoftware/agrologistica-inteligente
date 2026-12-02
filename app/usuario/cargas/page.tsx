@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { AlertaEstado } from "@/components/ui/AlertaEstado";
 import { ModuloCargas, type CargaFila } from "@/components/modulos/ModuloCargas";
+import { filtroCargasPropias } from "@/lib/supabase/filtros";
 
 export default async function UsuarioCargasPage() {
   const perfil = await getCurrentProfile();
@@ -11,18 +12,33 @@ export default async function UsuarioCargasPage() {
 
   const supabase = await createClient();
 
-  // RLS filtra automáticamente las filas privadas por owner_id = auth.uid()
-  const [{ data: cargasRaw, error }, { data: productores }, { data: temporadas }] =
-    await Promise.all([
-      supabase
-        .from("carga")
-        .select(
-          "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, productor(nombre), temporada(nombre)"
-        )
-        .order("fecha_disponible", { ascending: false }),
-      supabase.from("productor").select("id_productor, ci, nombre").eq("activo", true).order("nombre"),
-      supabase.from("temporada").select("id_temporada, nombre").eq("activo", true).order("fecha_inicio", { ascending: false }),
-    ]);
+  const idProductor = perfil.id_productor;
+
+  // RLS filtra las filas privadas; el filtro explícito refuerza el aislamiento.
+  const [{ data: cargasRaw, error }, { data: temporadas }] = await Promise.all([
+    supabase
+      .from("carga")
+      .select(
+        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, observaciones, productor(nombre), temporada(nombre)"
+      )
+      .or(filtroCargasPropias(perfil))
+      .order("fecha_disponible", { ascending: false }),
+    supabase
+      .from("temporada")
+      .select("id_temporada, nombre")
+      .eq("activo", true)
+      .order("fecha_inicio", { ascending: false }),
+  ]);
+
+  const productores = idProductor
+    ? (
+        await supabase
+          .from("productor")
+          .select("id_productor, ci, nombre, id_comunidad")
+          .eq("id_productor", idProductor)
+          .eq("activo", true)
+      ).data
+    : [];
 
   const cargas: CargaFila[] = error
     ? []
@@ -34,6 +50,7 @@ export default async function UsuarioCargasPage() {
         id_productor: c.id_productor,
         id_temporada: c.id_temporada,
         id_ruta: c.id_ruta ?? null,
+        observaciones: c.observaciones ?? null,
         productor_nombre:
           (Array.isArray(c.productor) ? c.productor[0]?.nombre : (c.productor as { nombre: string } | null)?.nombre) ?? "—",
         temporada_nombre:
@@ -42,12 +59,22 @@ export default async function UsuarioCargasPage() {
 
   const opcionesProd = (productores ?? []).map((p) => ({
     valor: p.id_productor,
-    etiqueta: `${p.nombre} (CI ${p.ci})`,
+    etiqueta: p.ci ? `${p.nombre} (CI ${p.ci})` : p.nombre,
   }));
   const opcionesTemp = (temporadas ?? []).map((t) => ({
     valor: t.id_temporada,
     etiqueta: t.nombre,
   }));
+
+  const productorActivo = opcionesProd.length > 0;
+  const comunidadDefinida = (productores ?? []).some(
+    (p) => p.id_comunidad !== null
+  );
+  const puedeCrear =
+    idProductor !== null &&
+    productorActivo &&
+    comunidadDefinida &&
+    opcionesTemp.length > 0;
 
   return (
     <div className="space-y-6">
@@ -55,14 +82,48 @@ export default async function UsuarioCargasPage() {
         titulo="Mis cargas"
         descripcion="Declara, edita o da de baja tus cargas pendientes. Las filas están aisladas por tu sesión y RLS."
       />
+      <AlertaEstado
+        tipo="info"
+        titulo="Tus cargas, bajo tu control"
+        mensaje="Solo tú editas o das de baja tus cargas pendientes. El administrador las consulta para armar el plan de recolección, sin cambiar cantidades ni fechas."
+      />
       {error ? (
         <AlertaEstado tipo="error" titulo="Error al cargar tus cargas" mensaje="No se pudieron consultar tus registros." />
+      ) : null}
+      {idProductor === null ? (
+        <AlertaEstado
+          tipo="advertencia"
+          titulo="Perfil sin productor vinculado"
+          mensaje="Tu cuenta aún no tiene un productor asignado. Cierra sesión y vuelve a entrar para generarlo automáticamente; si persiste, contacta al administrador."
+        />
+      ) : null}
+      {idProductor !== null && !productorActivo ? (
+        <AlertaEstado
+          tipo="advertencia"
+          titulo="Productor vinculado inactivo"
+          mensaje="El productor asociado a tu cuenta está inactivo. Contacta al administrador para revisar tu registro antes de declarar nuevas cargas."
+        />
+      ) : null}
+      {idProductor !== null && productorActivo && !comunidadDefinida ? (
+        <AlertaEstado
+          tipo="advertencia"
+          titulo="Perfil de productor incompleto"
+          mensaje="Completa tu CI y tu comunidad en /usuario/perfil antes de declarar cargas. El optimizador necesita la comunidad para calcular la ruta."
+        />
+      ) : null}
+      {opcionesTemp.length === 0 ? (
+        <AlertaEstado
+          tipo="advertencia"
+          titulo="Sin temporada activa"
+          mensaje="No hay una temporada de zafra activa. Solicita al administrador que registre y active una temporada."
+        />
       ) : null}
       <ModuloCargas
         registros={cargas}
         productores={opcionesProd}
         temporadas={opcionesTemp}
-        idProductorFijo={perfil.id_productor ?? undefined}
+        idProductorFijo={idProductor ?? undefined}
+        puedeCrear={puedeCrear}
       />
     </div>
   );

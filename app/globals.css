@@ -29,8 +29,35 @@
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dd,
+dt,
+li,
+td,
+th,
+label {
+  overflow-wrap: break-word;
+}
+
+img,
+svg,
+canvas {
+  max-width: 100%;
 }

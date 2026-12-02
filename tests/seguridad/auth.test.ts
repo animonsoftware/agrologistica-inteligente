@@ -172,6 +172,30 @@ describe("getCurrentUser / getCurrentProfile / requireRole", () => {
     });
   });
 
+  it("perfil con activo=false → sin acceso aunque el token siga vigente", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: "user-inactivo", email: "inactivo@ejemplo.com" } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        id: "user-inactivo",
+        correo: "inactivo@ejemplo.com",
+        nombre: "Cuenta inactiva",
+        rol: "usuario",
+        id_productor: null,
+        activo: false,
+      },
+      error: null,
+    });
+
+    expect(await getCurrentProfile()).toBeNull();
+    expect(await requireRole("usuario")).toEqual({
+      autorizado: false,
+      motivo: "sin_perfil",
+    });
+  });
+
   it("rol incorrecto → requireRole rechaza con motivo rol_incorrecto", async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "user-123", email: "prod@ejemplo.com" } },
@@ -446,6 +470,8 @@ describe("Política de contraseñas y seguridad de redirección", () => {
   it("validarRutaInterna bloquea open redirects externos", () => {
     expect(validarRutaInterna("https://evil.com")).toBe("/");
     expect(validarRutaInterna("//evil.com")).toBe("/");
+    expect(validarRutaInterna("/\\evil.com")).toBe("/");
+    expect(validarRutaInterna("/admin\n/dashboard")).toBe("/");
     expect(validarRutaInterna("/admin/dashboard")).toBe("/admin/dashboard");
     expect(validarRutaInterna(null, "/login")).toBe("/login");
   });

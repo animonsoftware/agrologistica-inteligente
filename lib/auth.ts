@@ -8,6 +8,7 @@ export interface PerfilUsuario {
   nombre: string | null;
   rol: RolUsuario;
   id_productor: number | null;
+  activo: boolean;
 }
 
 /**
@@ -22,7 +23,13 @@ export function validarRutaInterna(
     return respaldo;
   }
   const limpia = ruta.trim();
-  if (!limpia.startsWith("/") || limpia.startsWith("//") || limpia.includes("://")) {
+  if (
+    !limpia.startsWith("/") ||
+    limpia.startsWith("//") ||
+    limpia.includes("://") ||
+    limpia.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(limpia)
+  ) {
     return respaldo;
   }
   return limpia;
@@ -90,7 +97,7 @@ export async function getCurrentProfile(): Promise<PerfilUsuario | null> {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("perfiles")
-      .select("id, correo, nombre, rol, id_productor")
+      .select("id, correo, nombre, rol, id_productor, activo")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -110,6 +117,11 @@ export async function getCurrentProfile(): Promise<PerfilUsuario | null> {
       return null;
     }
 
+    // Una cuenta desactivada pierde acceso incluso si conserva un token válido.
+    if (perfil.activo === false) {
+      return null;
+    }
+
     const rol: RolUsuario =
       perfil.rol === "administrador" ? "administrador" : "usuario";
 
@@ -120,6 +132,7 @@ export async function getCurrentProfile(): Promise<PerfilUsuario | null> {
       rol,
       id_productor:
         typeof perfil.id_productor === "number" ? perfil.id_productor : null,
+      activo: perfil.activo !== false,
     };
   } catch {
     return null;

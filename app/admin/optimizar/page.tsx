@@ -24,10 +24,27 @@ export default async function OptimizarPage() {
     supabase.from("configuracion_costos").select("id_config, nombre, precio_diesel_litro, mantenimiento_base_km, costo_chofer_recorrido, costo_ayudante_recorrido, cantidad_ayudantes").eq("activa", true).limit(1).maybeSingle(),
   ]);
 
+  const cargasOptimizables = (cargas ?? []).flatMap((c) => {
+    const prod = Array.isArray(c.productor) ? c.productor[0] : c.productor;
+    const idComunidad = (prod as { id_comunidad: number | null } | null)
+      ?.id_comunidad;
+    if (idComunidad === null || idComunidad === undefined) return [];
+    return [
+      {
+        id_carga: c.id_carga,
+        cantidad_kg: c.cantidad_kg,
+        id_productor: c.id_productor,
+        id_temporada: c.id_temporada,
+        id_comunidad: idComunidad,
+      },
+    ];
+  });
+  const cargasSinComunidad = (cargas ?? []).length - cargasOptimizables.length;
+
   const sinTemporadas = !temporadas || temporadas.length === 0;
   const sinCentros = !centros || centros.length === 0;
   const sinVehiculos = !vehiculos || vehiculos.length === 0;
-  const sinCargas = !cargas || cargas.length === 0;
+  const sinCargas = cargasOptimizables.length === 0;
   const sinConfig = !configuracion;
 
   const bloqueado = sinTemporadas || sinCentros || sinVehiculos || sinCargas || sinConfig;
@@ -53,11 +70,18 @@ export default async function OptimizarPage() {
           mensaje="Registra vehículos con estado 'disponible' antes de ejecutar el optimizador."
         />
       ) : null}
+      {cargasSinComunidad > 0 ? (
+        <AlertaEstado
+          tipo="advertencia"
+          titulo="Cargas excluidas del optimizador"
+          mensaje={`${cargasSinComunidad} carga(s) pendiente(s) no se incluyen porque su productor aún no tiene comunidad asignada. El productor debe completar su perfil en /usuario/perfil.`}
+        />
+      ) : null}
       {sinCargas ? (
         <AlertaEstado
           tipo="info"
           titulo="Sin cargas pendientes"
-          mensaje="No hay cargas en estado 'pendiente' para esta temporada."
+          mensaje="No hay cargas en estado 'pendiente' con comunidad de productor definida. Añade cargas antes de optimizar."
         />
       ) : null}
 
@@ -80,16 +104,7 @@ export default async function OptimizarPage() {
             costo_ayudantes_recorrido: (t as { costo_ayudantes_recorrido: number } | null)?.costo_ayudantes_recorrido ?? 0,
           };
         })}
-        cargas={(cargas ?? []).map((c) => {
-          const prod = Array.isArray(c.productor) ? c.productor[0] : c.productor;
-          return {
-            id_carga: c.id_carga,
-            cantidad_kg: c.cantidad_kg,
-            id_productor: c.id_productor,
-            id_temporada: c.id_temporada,
-            id_comunidad: (prod as { id_comunidad: number } | null)?.id_comunidad ?? 0,
-          };
-        })}
+        cargas={cargasOptimizables}
         comunidades={comunidades ?? []}
         distancias={(distancias ?? []).map((d) => ({
           id_origen: d.id_origen,

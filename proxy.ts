@@ -3,6 +3,22 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { validarRutaInterna } from "@/lib/auth";
 
+interface PerfilGuard {
+  rol: string;
+  activo?: boolean | null;
+}
+
+function copiarCookies(origen: NextResponse, destino: NextResponse): NextResponse {
+  origen.cookies.getAll().forEach((cookie) => {
+    destino.cookies.set(cookie);
+  });
+  return destino;
+}
+
+function redirigir(url: URL, response: NextResponse): NextResponse {
+  return copiarCookies(response, NextResponse.redirect(url));
+}
+
 /**
  * Guard de rutas y refresco de sesión SSR para Next.js 16.
  * Protege /admin/* y /usuario/* validando el token con getUser() y el rol en public.perfiles.
@@ -50,43 +66,72 @@ export async function proxy(request: NextRequest) {
     if (authError) {
       loginUrl.searchParams.set("error", "sesion_expirada");
     }
-    return NextResponse.redirect(loginUrl);
+    return redirigir(loginUrl, response);
   }
 
-  const { data: perfilInicial, error: perfilError } = await supabase
+  const { data: perfilInicial, error: errorPerfil } = await supabase
     .from("perfiles")
-    .select("rol")
+    .select("rol, activo")
     .eq("id", user.id)
     .maybeSingle();
 
-  let perfil = perfilError ? null : perfilInicial;
+  let perfil: PerfilGuard | null = null;
+
+  if (!errorPerfil && perfilInicial && typeof perfilInicial === "object" && "rol" in perfilInicial) {
+    const datos = perfilInicial as { rol: unknown; activo?: unknown };
+    perfil = {
+      rol: String(datos.rol),
+      activo: typeof datos.activo === "boolean" ? datos.activo : true,
+    };
+  }
+
+  let falloRpc = false;
 
   if (!perfil && typeof supabase.rpc === "function") {
-    const { data: asegurado } = await supabase.rpc("asegurar_perfil_actual");
-    if (asegurado && typeof asegurado === "object" && "rol" in asegurado) {
-      perfil = { rol: String((asegurado as { rol: unknown }).rol) };
+    const { data: asegurado, error: errorRpc } = await supabase.rpc("asegurar_perfil_actual");
+    if (errorRpc) {
+      falloRpc = true;
     }
+    if (asegurado && typeof asegurado === "object" && "rol" in asegurado) {
+      const datos = asegurado as { rol: unknown; activo?: unknown };
+      perfil = {
+        rol: String(datos.rol),
+        activo: typeof datos.activo === "boolean" ? datos.activo : true,
+      };
+    }
+  }
+
+  if (perfil?.activo === false) {
+    const inactivoUrl = request.nextUrl.clone();
+    inactivoUrl.pathname = "/login";
+    inactivoUrl.search = "";
+    inactivoUrl.searchParams.set("error", "usuario_inactivo");
+    return redirigir(inactivoUrl, response);
   }
 
   if (!perfil) {
     const errorUrl = request.nextUrl.clone();
     errorUrl.pathname = "/login";
-    errorUrl.searchParams.set("error", "perfil_no_encontrado");
-    return NextResponse.redirect(errorUrl);
+    errorUrl.search = "";
+    errorUrl.searchParams.set(
+      "error",
+      falloRpc ? "perfil_rpc_error" : "perfil_no_encontrado"
+    );
+    return redirigir(errorUrl, response);
   }
 
   if (esRutaAdmin && perfil.rol !== "administrador") {
     const usuarioUrl = request.nextUrl.clone();
     usuarioUrl.pathname = "/usuario/dashboard";
     usuarioUrl.search = "";
-    return NextResponse.redirect(usuarioUrl);
+    return redirigir(usuarioUrl, response);
   }
 
   if (esRutaUsuario && perfil.rol !== "usuario") {
     const adminUrl = request.nextUrl.clone();
     adminUrl.pathname = "/admin/dashboard";
     adminUrl.search = "";
-    return NextResponse.redirect(adminUrl);
+    return redirigir(adminUrl, response);
   }
 
   return response;

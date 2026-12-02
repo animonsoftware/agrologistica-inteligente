@@ -8,6 +8,7 @@ import {
   Building2,
   Calendar,
   Coins,
+  History,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -18,6 +19,7 @@ import {
   Settings,
   Sprout,
   Truck,
+  UserRound,
   Users,
   Waypoints,
   X,
@@ -58,10 +60,16 @@ function IconoNavegacion({ icono }: { icono: ItemNavegacion["icono"] }) {
       return <Route className={clase} aria-hidden="true" />;
     case "rutas":
       return <MapIcon className={clase} aria-hidden="true" />;
+    case "planes":
+      return <History className={clase} aria-hidden="true" />;
     case "reportes":
       return <BarChart3 className={clase} aria-hidden="true" />;
     case "administracion":
       return <Settings className={clase} aria-hidden="true" />;
+    case "historial":
+      return <History className={clase} aria-hidden="true" />;
+    case "perfil":
+      return <UserRound className={clase} aria-hidden="true" />;
   }
 }
 
@@ -89,7 +97,7 @@ export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolPr
             }`}
           >
             <IconoNavegacion icono={item.icono} />
-            <span>{item.etiqueta}</span>
+            <span className="min-w-0 break-words">{item.etiqueta}</span>
           </Link>
         );
       })}
@@ -97,7 +105,7 @@ export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolPr
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-cream lg:flex-row">
+    <div className="flex min-h-screen min-w-0 flex-col bg-cream lg:flex-row">
       {/* Barra superior móvil */}
       <header className="flex items-center justify-between border-b border-forest/15 bg-white px-4 py-3 lg:hidden">
         <Link
@@ -144,7 +152,7 @@ export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolPr
       ) : null}
 
       {/* Sidebar escritorio */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-forest/15 bg-white lg:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-forest/15 bg-white lg:flex xl:w-64">
         <div className="flex items-center gap-2.5 border-b border-forest/15 px-5 py-4">
           <EmblemaCastana className="h-8 w-8 shrink-0" />
           <div>
@@ -180,8 +188,8 @@ export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolPr
       </aside>
 
       {/* Contenido principal */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto max-w-6xl space-y-6">{children}</div>
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-6xl min-w-0 space-y-6">{children}</div>
       </main>
     </div>
   );

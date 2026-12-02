@@ -1,10 +1,11 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { z } from "zod";
 import {
   CalendarCheck,
-  Coins,
   MapPin,
   Package,
+  PackageCheck,
   Route,
   Truck,
 } from "lucide-react";
@@ -15,6 +16,59 @@ import { TarjetaEstadistica } from "@/components/ui/TarjetaEstadistica";
 import { AlertaEstado } from "@/components/ui/AlertaEstado";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 
+const esquemaResumen = z.object({
+  perfil: z.object({
+    nombre: z.string().nullable(),
+    id_productor: z.number().int().nullable(),
+  }),
+  productor: z
+    .object({
+      nombre: z.string(),
+      comunidad: z.string().nullable(),
+      ci: z.string().nullable().optional().default(null),
+      telefono: z.string().nullable().optional().default(null),
+      region: z.string().nullable().optional().default(null),
+      zona: z.string().nullable().optional().default(null),
+      activo: z.boolean().optional().default(true),
+    })
+    .nullable(),
+  temporada_activa: z
+    .object({
+      nombre: z.string(),
+    })
+    .nullable(),
+  cargas: z.object({
+    pendientes: z.coerce.number(),
+    asignadas: z.coerce.number(),
+    recogidas: z.coerce.number(),
+    kg_pendientes: z.coerce.number(),
+    kg_asignadas: z.coerce.number(),
+    kg_recogidas: z.coerce.number(),
+    kg_totales: z.coerce.number(),
+    totales: z.coerce.number(),
+  }),
+  rutas: z.object({
+    asignadas: z.coerce.number(),
+    ultima: z
+      .object({
+        id_ruta: z.number().int(),
+        fecha: z.string(),
+        estado: z.string(),
+        distancia_total_km: z.coerce.number(),
+        costo_total: z.coerce.number(),
+      })
+      .nullable(),
+  }),
+  flota: z.object({
+    disponibles: z.coerce.number(),
+  }),
+  matriz: z.object({
+    distancias: z.coerce.number(),
+  }),
+});
+
+type ResumenProductor = z.infer<typeof esquemaResumen>;
+
 function formatearBs(valor: number): string {
   return valor.toLocaleString("es-BO", {
     minimumFractionDigits: 2,
@@ -22,101 +76,60 @@ function formatearBs(valor: number): string {
   });
 }
 
+function fechaLegible(fecha: string): string {
+  const fechaDate = new Date(`${fecha}T00:00:00`);
+  return Number.isNaN(fechaDate.getTime())
+    ? fecha
+    : fechaDate.toLocaleDateString("es-BO");
+}
+
 export default async function UsuarioDashboardPage() {
-  const perfil = await getCurrentProfile();
-  if (!perfil) redirect("/login?next=/usuario/dashboard");
+  const perfilSesion = await getCurrentProfile();
+  if (!perfilSesion) redirect("/login?next=/usuario/dashboard");
 
   const supabase = await createClient();
+  const { data, error } = await supabase.rpc("resumen_productor");
 
-  const [
-    { data: cargas, error: errCargas },
-    { data: comunidadesConProd, error: errProd },
-    { count: vehiculosDisponibles, error: errVeh },
-    { data: ultimoPlan },
-    { data: rutasRecientes, error: errRutas },
-    { count: totalTemporadas },
-    { count: totalDistancias },
-    { count: totalComunidades },
-  ] = await Promise.all([
-    supabase
-      .from("carga")
-      .select("id_carga, cantidad_kg, estado, id_productor, fecha_disponible")
-      .order("fecha_disponible", { ascending: false }),
-    supabase
-      .from("carga")
-      .select("productor(id_comunidad)")
-      .eq("estado", "pendiente"),
-    supabase
-      .from("vehiculo")
-      .select("*", { count: "exact", head: true })
-      .eq("estado", "disponible"),
-    supabase
-      .from("plan_optimizacion")
-      .select("id_plan, fecha_generacion, algoritmo, costo_total, distancia_total_km")
-      .order("fecha_generacion", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("ruta")
-      .select("id_ruta, fecha, distancia_total_km, costo_total, estado")
-      .order("fecha", { ascending: false })
-      .limit(5),
-    supabase.from("temporada").select("*", { count: "exact", head: true }),
-    supabase.from("distancia").select("*", { count: "exact", head: true }),
-    supabase.from("comunidad").select("*", { count: "exact", head: true }),
-  ]);
-
-  const hayErrorLectura = Boolean(errCargas || errProd || errVeh || errRutas);
-
-  const totalKgPendientes = (cargas ?? [])
-    .filter((c) => c.estado === "pendiente")
-    .reduce((sum, c) => sum + Number(c.cantidad_kg), 0);
-
-  const idsComunidadesActivas = new Set<number>();
-  for (const fila of comunidadesConProd ?? []) {
-    const prod = Array.isArray(fila.productor)
-      ? fila.productor[0]
-      : fila.productor;
-    if (prod && typeof prod.id_comunidad === "number") {
-      idsComunidadesActivas.add(prod.id_comunidad);
+  let resumen: ResumenProductor | null = null;
+  if (!error) {
+    const validado = esquemaResumen.safeParse(data);
+    if (validado.success) {
+      resumen = validado.data;
     }
   }
 
-  const fechaUltimoPlan = ultimoPlan?.fecha_generacion
-    ? new Date(ultimoPlan.fecha_generacion).toLocaleDateString("es-BO")
-    : (rutasRecientes?.[0]?.fecha ?? null);
-
-  const costoEstimado: number | null =
-    typeof ultimoPlan?.costo_total === "number"
-      ? Number(ultimoPlan.costo_total)
-      : typeof rutasRecientes?.[0]?.costo_total === "number"
-        ? Number(rutasRecientes[0].costo_total)
-        : null;
-
-  // Alertas de datos incompletos reales
   const alertasIncompletas: string[] = [];
-  if (perfil.id_productor === null) {
+  if (resumen && (resumen.perfil.id_productor === null || !resumen.productor)) {
     alertasIncompletas.push(
-      "Tu perfil aún no está vinculado a un registro de productor; solicita al administrador asociar tu CI/comunidad."
+      "Tu perfil aún no tiene un registro de productor; completa tu CI y comunidad en Mi perfil."
+    );
+  } else if (
+    resumen?.productor &&
+    (resumen.productor.ci === null || resumen.productor.comunidad === null)
+  ) {
+    alertasIncompletas.push(
+      "Completa tu CI y tu comunidad en Mi perfil para declarar cargas y entrar en la planificación de rutas."
     );
   }
-  if ((totalTemporadas ?? 0) === 0) {
-    alertasIncompletas.push("No existe una temporada de zafra registrada.");
+  if (resumen && !resumen.temporada_activa) {
+    alertasIncompletas.push("No existe una temporada de zafra activa registrada.");
   }
-  if ((vehiculosDisponibles ?? 0) === 0) {
+  if (resumen && resumen.flota.disponibles === 0) {
     alertasIncompletas.push("No hay vehículos disponibles en flota actualmente.");
   }
-  if ((totalComunidades ?? 0) > 1 && (totalDistancias ?? 0) === 0) {
+  if (resumen && resumen.matriz.distancias === 0) {
     alertasIncompletas.push(
       "La matriz de distancias viales está vacía; aún no es posible planificar rutas."
     );
   }
 
+  const ultimaRuta = resumen?.rutas.ultima ?? null;
+
   return (
     <div className="space-y-6">
       <EncabezadoPagina
-        titulo={`Panel de productor${perfil.nombre ? ` — ${perfil.nombre}` : ""}`}
-        descripcion="Resumen de tus cargas de castaña amazónica, estado de la flota regional y último plan calculado."
+        titulo={`Panel de productor${resumen?.perfil.nombre ? ` — ${resumen.perfil.nombre}` : ""}`}
+        descripcion="Resumen de tus cargas de castaña amazónica, temporada activa y último plan calculado."
         accion={
           <Link
             href="/usuario/cargas"
@@ -127,11 +140,21 @@ export default async function UsuarioDashboardPage() {
         }
       />
 
-      {hayErrorLectura ? (
+      <AlertaEstado
+        tipo="info"
+        titulo="Tus datos, tus decisiones"
+        mensaje="Tú declaras tus cargas y registras tus vehículos con sus costos. El administrador los consulta para planificar la recolección, pero no puede modificar tus cantidades, tus datos personales ni tus tarifas."
+      />
+
+      {error || (data && !resumen) ? (
         <AlertaEstado
           tipo="error"
-          titulo="Error parcial al consultar datos"
-          mensaje="No se pudieron cargar algunos indicadores desde Supabase. Verifica la conexión o permisos RLS."
+          titulo={error ? "Error al consultar tu resumen" : "Resumen con formato inesperado"}
+          mensaje={
+            error
+              ? "No se pudo obtener tu información desde Supabase. Verifica la conexión o la migración 17."
+              : "Supabase devolvió un resumen que no cumple el formato esperado. Vuelve a ejecutar sql/17_gestion_usuarios_administrador.sql para actualizar resumen_productor()."
+          }
         />
       ) : null}
 
@@ -145,51 +168,76 @@ export default async function UsuarioDashboardPage() {
 
       <section
         aria-label="Indicadores del productor"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
         <TarjetaEstadistica
-          titulo="Kg pendientes"
-          valor={totalKgPendientes.toLocaleString("es-BO")}
+          titulo="Kg declarados"
+          valor={resumen ? resumen.cargas.kg_totales.toLocaleString("es-BO") : null}
           unidad="kg"
-          descripcion={`${(cargas ?? []).length} declaraciones registradas`}
+          descripcion={
+            resumen
+              ? `${resumen.cargas.totales} declaraciones registradas`
+              : "Sin datos"
+          }
           icono={<Package className="h-5 w-5" />}
         />
         <TarjetaEstadistica
-          titulo="Comunidades con producción"
-          valor={idsComunidadesActivas.size}
-          descripcion="Con carga pendiente"
+          titulo="Kg pendientes"
+          valor={resumen ? resumen.cargas.kg_pendientes.toLocaleString("es-BO") : null}
+          unidad="kg"
+          descripcion={
+            resumen
+              ? `${resumen.cargas.pendientes} cargas sin asignar`
+              : "Sin datos"
+          }
+          icono={<Package className="h-5 w-5" />}
+        />
+        <TarjetaEstadistica
+          titulo="Kg recolectados"
+          valor={resumen ? resumen.cargas.kg_recogidas.toLocaleString("es-BO") : null}
+          unidad="kg"
+          descripcion={
+            resumen
+              ? `${resumen.cargas.recogidas} cargas recogidas`
+              : "Sin datos"
+          }
+          icono={<PackageCheck className="h-5 w-5" />}
+        />
+        <TarjetaEstadistica
+          titulo="Comunidad asignada"
+          valor={resumen?.productor?.comunidad ?? null}
+          descripcion={
+            resumen?.productor
+              ? [resumen.productor.region, resumen.productor.zona]
+                  .filter(Boolean)
+                  .join(" · ") || resumen.productor.nombre
+              : "Sin vincular"
+          }
           icono={<MapPin className="h-5 w-5" />}
         />
         <TarjetaEstadistica
-          titulo="Vehículos disponibles"
-          valor={vehiculosDisponibles ?? 0}
-          descripcion="Flota habilitada en región"
+          titulo="Cargas asignadas"
+          valor={resumen?.cargas.asignadas ?? null}
+          descripcion={
+            resumen
+              ? `${resumen.cargas.kg_asignadas.toLocaleString("es-BO")} kg en rutas planificadas`
+              : "Sin datos"
+          }
           icono={<Truck className="h-5 w-5" />}
         />
         <TarjetaEstadistica
-          titulo="Último plan"
-          valor={fechaUltimoPlan}
+          titulo="Última ruta"
+          valor={ultimaRuta ? fechaLegible(ultimaRuta.fecha) : null}
           descripcion={
-            ultimoPlan?.algoritmo
-              ? ultimoPlan.algoritmo
-              : "Sin planes generados"
+            ultimaRuta
+              ? `${ultimaRuta.estado} · Bs ${formatearBs(ultimaRuta.costo_total)} · ${ultimaRuta.distancia_total_km.toFixed(1)} km`
+              : "Sin rutas asignadas"
           }
           icono={<CalendarCheck className="h-5 w-5" />}
         />
-        <TarjetaEstadistica
-          titulo="Costo estimado"
-          valor={costoEstimado !== null ? formatearBs(costoEstimado) : null}
-          unidad={costoEstimado !== null ? "Bs" : undefined}
-          descripcion={
-            ultimoPlan
-              ? `${Number(ultimoPlan.distancia_total_km).toFixed(1)} km totales`
-              : "Calculado al optimizar"
-          }
-          icono={<Coins className="h-5 w-5" />}
-        />
       </section>
 
-      {(rutasRecientes ?? []).length === 0 ? (
+      {!ultimaRuta ? (
         <EstadoVacio
           icono={<Route className="h-6 w-6" />}
           titulo="Sin rutas asignadas por el momento"
@@ -209,31 +257,31 @@ export default async function UsuarioDashboardPage() {
             </Link>
           </div>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {(rutasRecientes ?? []).map((r) => (
-              <li
-                key={r.id_ruta}
-                className="flex items-center justify-between gap-3 rounded-xl border border-castana/15 bg-white px-4 py-3 text-sm shadow-sm"
+            <li
+              key={ultimaRuta.id_ruta}
+              className="flex items-center justify-between gap-3 rounded-xl border border-castana/15 bg-white px-4 py-3 text-sm shadow-sm"
+            >
+              <div>
+                <p className="font-semibold text-forest-dark">
+                  {fechaLegible(ultimaRuta.fecha)}
+                </p>
+                <p className="text-xs text-forest-dark/70">
+                  {ultimaRuta.distancia_total_km.toFixed(1)} km · Bs{" "}
+                  {formatearBs(ultimaRuta.costo_total)}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  ultimaRuta.estado === "completada"
+                    ? "bg-leaf/15 text-forest-dark"
+                    : ultimaRuta.estado === "en_curso"
+                      ? "bg-blue-100 text-blue-900"
+                      : "bg-amber-100 text-amber-900"
+                }`}
               >
-                <div>
-                  <p className="font-semibold text-forest-dark">{r.fecha}</p>
-                  <p className="text-xs text-forest-dark/70">
-                    {Number(r.distancia_total_km).toFixed(1)} km · Bs{" "}
-                    {formatearBs(Number(r.costo_total))}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    r.estado === "completada"
-                      ? "bg-leaf/15 text-forest-dark"
-                      : r.estado === "en_curso"
-                        ? "bg-blue-100 text-blue-900"
-                        : "bg-amber-100 text-amber-900"
-                  }`}
-                >
-                  {r.estado}
-                </span>
-              </li>
-            ))}
+                {ultimaRuta.estado}
+              </span>
+            </li>
           </ul>
         </section>
       )}

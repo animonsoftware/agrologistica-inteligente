@@ -254,7 +254,7 @@ export function GestorCatalogo<T>({
             </button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {campos.map((campo) => {
               const valorDefecto =
                 modoPanel === "editar" && seleccionado
@@ -264,7 +264,7 @@ export function GestorCatalogo<T>({
                   : "";
 
               return (
-                <div key={campo.clave}>
+                  <div key={campo.clave} className="min-w-0">
                   <label
                     htmlFor={`campo-${campo.clave}`}
                     className="mb-1 block text-xs font-medium text-forest-dark"
@@ -401,7 +401,7 @@ export function GestorCatalogo<T>({
                   className="rounded-xl border border-forest/15 bg-white p-4 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-semibold text-forest-dark">
+                    <h4 className="min-w-0 break-words font-semibold text-forest-dark">
                       {obtenerTitulo(item)}
                     </h4>
                     {obtenerActivo ? (
@@ -418,9 +418,11 @@ export function GestorCatalogo<T>({
                   </div>
                   <dl className="mt-2 space-y-1 text-xs text-forest-dark/80">
                     {columnas.slice(0, 4).map((col) => (
-                      <div key={col.clave} className="flex justify-between gap-2">
-                        <dt className="text-forest/65">{col.encabezado}:</dt>
-                        <dd className="font-medium">{col.renderizar(item)}</dd>
+                      <div key={col.clave} className="flex min-w-0 justify-between gap-2">
+                        <dt className="min-w-0 text-forest/65">{col.encabezado}:</dt>
+                        <dd className="min-w-0 break-words text-right font-medium">
+                          {col.renderizar(item)}
+                        </dd>
                       </div>
                     ))}
                   </dl>
@@ -460,7 +462,7 @@ export function GestorCatalogo<T>({
             })}
           </div>
 
-          <div className="hidden overflow-x-auto rounded-xl border border-forest/15 bg-white shadow-sm sm:block">
+          <div className="hidden max-w-full overflow-x-auto rounded-xl border border-forest/15 bg-white shadow-sm sm:block">
             <table className="min-w-full divide-y divide-forest/10 text-left text-sm">
               <thead className="bg-forest/5 text-xs font-semibold uppercase tracking-wide text-forest-dark">
                 <tr>
@@ -501,7 +503,7 @@ export function GestorCatalogo<T>({
                       {columnas.map((col) => (
                         <td
                           key={col.clave}
-                          className={`whitespace-nowrap px-4 py-3 text-forest-dark ${
+                          className={`px-4 py-3 align-top text-forest-dark ${
                             col.alineacion === "derecha"
                               ? "text-right"
                               : col.alineacion === "centro"

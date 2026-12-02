@@ -27,11 +27,15 @@ export async function crearVehiculo(
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("vehiculo").insert(parsed.data);
+  // Flota base sin dueño: el administrador no registra vehículos a nombre de
+  // un productor. Cada productor crea y administra los suyos.
+  const { error } = await supabase
+    .from("vehiculo")
+    .insert({ ...parsed.data, owner_id: null });
   if (error) return { ok: false, mensaje: "Error al guardar vehículo: " + error.message };
 
   revalidatePath("/admin/vehiculos");
-  return { ok: true, mensaje: "Vehículo registrado correctamente." };
+  return { ok: true, mensaje: "Vehículo base registrado sin dueño." };
 }
 
 export async function editarVehiculo(
@@ -56,6 +60,23 @@ export async function editarVehiculo(
   }
 
   const supabase = await createClient();
+  const { data: vehiculo } = await supabase
+    .from("vehiculo")
+    .select("id_vehiculo, owner_id")
+    .eq("id_vehiculo", id)
+    .maybeSingle();
+
+  if (!vehiculo) {
+    return { ok: false, mensaje: "El vehículo no existe o ya fue eliminado." };
+  }
+  if (vehiculo.owner_id !== null) {
+    return {
+      ok: false,
+      mensaje:
+        "El vehículo pertenece a un productor. Solo su dueño puede editar sus datos y costos.",
+    };
+  }
+
   const { error } = await supabase
     .from("vehiculo")
     .update(parsed.data)
@@ -63,7 +84,7 @@ export async function editarVehiculo(
   if (error) return { ok: false, mensaje: "Error al actualizar vehículo: " + error.message };
 
   revalidatePath("/admin/vehiculos");
-  return { ok: true, mensaje: "Vehículo actualizado correctamente." };
+  return { ok: true, mensaje: "Vehículo base actualizado." };
 }
 
 export async function eliminarVehiculo(id: number): Promise<EstadoAccion> {
@@ -71,6 +92,23 @@ export async function eliminarVehiculo(id: number): Promise<EstadoAccion> {
   if (!auth.autorizado) return { ok: false, mensaje: "No autorizado." };
 
   const supabase = await createClient();
+  const { data: vehiculo } = await supabase
+    .from("vehiculo")
+    .select("id_vehiculo, owner_id")
+    .eq("id_vehiculo", id)
+    .maybeSingle();
+
+  if (!vehiculo) {
+    return { ok: false, mensaje: "El vehículo no existe o ya fue eliminado." };
+  }
+  if (vehiculo.owner_id !== null) {
+    return {
+      ok: false,
+      mensaje:
+        "El vehículo pertenece a un productor. Solo su dueño puede darlo de baja o eliminarlo.",
+    };
+  }
+
   const { count: cRutas } = await supabase
     .from("ruta")
     .select("*", { count: "exact", head: true })

@@ -1,12 +1,17 @@
 "use client";
 
 import { GestorCatalogo, type ColumnaModulo, type DefinicionCampo, type OpcionCampo } from "@/components/modulos/GestorCatalogo";
-import { declararCarga, editarCargaPropia, eliminarCargaPropia } from "@/lib/actions/cargas";
+import {
+  declararCarga,
+  editarCargaPropia,
+  eliminarCargaPropia,
+} from "@/lib/actions/cargas";
 import type { Carga } from "@/lib/types/dominio";
 
 export type CargaFila = Carga & {
   productor_nombre: string;
   temporada_nombre: string;
+  observaciones?: string | null;
 };
 
 const COLUMNAS: ColumnaModulo<CargaFila>[] = [
@@ -19,40 +24,35 @@ const COLUMNAS: ColumnaModulo<CargaFila>[] = [
     renderizar: (c) => Number(c.cantidad_kg).toLocaleString("es-BO"),
   },
   { clave: "fecha_disponible", encabezado: "Disponible desde", renderizar: (c) => c.fecha_disponible },
+  { clave: "observaciones", encabezado: "Observaciones", renderizar: (c) => c.observaciones ?? "—" },
   { clave: "estado", encabezado: "Estado", renderizar: (c) => c.estado },
 ];
 
 export function ModuloCargas({
   registros,
-  productores,
-  temporadas,
+  productores = [],
+  temporadas = [],
   idProductorFijo,
+  puedeCrear = true,
+  soloLectura = false,
 }: {
   registros: CargaFila[];
-  productores: OpcionCampo[];
-  temporadas: OpcionCampo[];
+  productores?: OpcionCampo[];
+  temporadas?: OpcionCampo[];
   idProductorFijo?: number;
+  puedeCrear?: boolean;
+  soloLectura?: boolean;
 }) {
   const campos: DefinicionCampo<CargaFila>[] = [
-    ...(idProductorFijo
-      ? [
-          {
-            clave: "id_productor",
-            etiqueta: "Productor asignado",
-            tipo: "select" as const,
-            requerido: true,
-            opciones: productores.filter((p) => Number(p.valor) === idProductorFijo),
-          },
-        ]
-      : [
-          {
-            clave: "id_productor",
-            etiqueta: "Productor",
-            tipo: "select" as const,
-            requerido: true,
-            opciones: productores,
-          },
-        ]),
+    {
+      clave: "id_productor",
+      etiqueta: idProductorFijo ? "Productor asignado" : "Productor",
+      tipo: "select",
+      requerido: true,
+      opciones: idProductorFijo
+        ? productores.filter((p) => Number(p.valor) === idProductorFijo)
+        : productores,
+    },
     {
       clave: "id_temporada",
       etiqueta: "Temporada",
@@ -74,6 +74,12 @@ export function ModuloCargas({
       tipo: "date",
       requerido: true,
     },
+    {
+      clave: "observaciones",
+      etiqueta: "Observaciones",
+      tipo: "text",
+      placeholder: "Opcional",
+    },
   ];
 
   return (
@@ -92,8 +98,9 @@ export function ModuloCargas({
         { valor: "recogida", etiqueta: "Recogida" },
       ]}
       obtenerValorFiltroExtra={(c) => c.estado}
-      puedeEditar={(c) => c.estado === "pendiente"}
-      puedeEliminar={(c) => c.estado === "pendiente"}
+      puedeCrear={puedeCrear && !soloLectura}
+      puedeEditar={(c) => !soloLectura && c.estado === "pendiente"}
+      puedeEliminar={(c) => !soloLectura && c.estado === "pendiente"}
       accionCrear={declararCarga}
       accionEditar={editarCargaPropia}
       accionEliminar={eliminarCargaPropia}

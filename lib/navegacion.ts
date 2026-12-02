@@ -15,8 +15,11 @@ export interface ItemNavegacion {
     | "cargas"
     | "optimizar"
     | "rutas"
+    | "planes"
     | "reportes"
-    | "administracion";
+    | "administracion"
+    | "historial"
+    | "perfil";
 }
 
 export const NAVEGACION_ADMIN: ItemNavegacion[] = [
@@ -31,6 +34,7 @@ export const NAVEGACION_ADMIN: ItemNavegacion[] = [
   { href: "/admin/cargas", etiqueta: "Cargas", icono: "cargas" },
   { href: "/admin/optimizar", etiqueta: "Optimización CVRP", icono: "optimizar" },
   { href: "/admin/rutas", etiqueta: "Rutas y mapa", icono: "rutas" },
+  { href: "/admin/planes", etiqueta: "Historial de planes", icono: "planes" },
   { href: "/admin/reportes", etiqueta: "Reportes", icono: "reportes" },
   { href: "/admin/administracion", etiqueta: "Administración", icono: "administracion" },
 ];
@@ -38,7 +42,10 @@ export const NAVEGACION_ADMIN: ItemNavegacion[] = [
 export const NAVEGACION_USUARIO: ItemNavegacion[] = [
   { href: "/usuario/dashboard", etiqueta: "Mi panel", icono: "dashboard" },
   { href: "/usuario/cargas", etiqueta: "Mis cargas", icono: "cargas" },
+  { href: "/usuario/vehiculos", etiqueta: "Mis vehículos", icono: "vehiculos" },
   { href: "/usuario/rutas", etiqueta: "Rutas asignadas", icono: "rutas" },
+  { href: "/usuario/historial", etiqueta: "Historial", icono: "historial" },
+  { href: "/usuario/perfil", etiqueta: "Mi perfil", icono: "perfil" },
 ];
 
 export function obtenerNavegacionPorRol(rol: RolUsuario): ItemNavegacion[] {

@@ -1,8 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { TarjetaEstadistica } from "@/components/ui/TarjetaEstadistica";
 import { TablaDatos, type ColumnaTabla } from "@/components/ui/TablaDatos";
 import { AlertaEstado } from "@/components/ui/AlertaEstado";
+import { GestionUsuarios } from "@/components/admin/GestionUsuarios";
 import { ShieldCheck, UserCheck, Users } from "lucide-react";
 
 type PerfilAdminFila = {
@@ -11,6 +13,7 @@ type PerfilAdminFila = {
   nombre: string | null;
   rol: "administrador" | "usuario";
   id_productor: number | null;
+  activo: boolean;
   creado_en: string;
 };
 
@@ -29,6 +32,21 @@ const COLUMNAS: ColumnaTabla<PerfilAdminFila>[] = [
         }`}
       >
         {p.rol}
+      </span>
+    ),
+  },
+  {
+    clave: "acceso",
+    encabezado: "Acceso",
+    renderizar: (p) => (
+      <span
+        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+          p.activo
+            ? "bg-leaf/15 text-forest-dark"
+            : "bg-red-100 text-red-700"
+        }`}
+      >
+        {p.activo ? "Activo" : "Inactivo"}
       </span>
     ),
   },
@@ -54,27 +72,55 @@ const COLUMNAS: ColumnaTabla<PerfilAdminFila>[] = [
 
 export default async function AdministracionPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("perfiles")
-    .select("id, correo, nombre, rol, id_productor, creado_en")
-    .order("creado_en", { ascending: false });
+  const [consultaPerfiles, consultaProductores, usuarioActual] = await Promise.all([
+    supabase
+      .from("perfiles")
+      .select("id, correo, nombre, rol, id_productor, activo, creado_en")
+      .order("creado_en", { ascending: false }),
+    supabase
+      .from("productor")
+      .select("id_productor, nombre")
+      .eq("activo", true)
+      .is("owner_id", null)
+      .order("nombre"),
+    getCurrentUser(),
+  ]);
 
-  const perfiles: PerfilAdminFila[] = error ? [] : (data ?? []);
+  const { data, error } = consultaPerfiles;
+  const perfiles: PerfilAdminFila[] = error
+    ? []
+    : (data ?? []).map((p) => ({
+        id: String(p.id),
+        correo: String(p.correo ?? ""),
+        nombre: p.nombre ? String(p.nombre) : null,
+        rol: p.rol === "administrador" ? "administrador" : "usuario",
+        id_productor:
+          typeof p.id_productor === "number" ? p.id_productor : null,
+        activo: p.activo !== false,
+        creado_en: String(p.creado_en ?? ""),
+      }));
+
+  const opcionesProductores = (consultaProductores.data ?? []).map((p) => ({
+    valor: p.id_productor,
+    etiqueta: p.nombre,
+  }));
+
   const totalAdmins = perfiles.filter((p) => p.rol === "administrador").length;
   const totalUsuarios = perfiles.filter((p) => p.rol === "usuario").length;
+  const totalActivos = perfiles.filter((p) => p.activo).length;
 
   return (
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Administración de usuarios y roles"
-        descripcion="Listado de cuentas registradas en public.perfiles y su estado operativo. El rol administrador se asigna únicamente vía SQL manual."
+        descripcion="Listado de cuentas registradas en public.perfiles, estado de acceso y vínculo con productores. El rol administrador se asigna únicamente vía SQL manual."
       />
 
-      {error ? (
+      {error || consultaProductores.error ? (
         <AlertaEstado
           tipo="error"
-          titulo="Error al consultar perfiles"
-          mensaje="No se pudo obtener el listado de usuarios desde Supabase."
+          titulo="Error al consultar la administración"
+          mensaje="No se pudo obtener el listado de usuarios o de productores activos desde Supabase."
         />
       ) : null}
 
@@ -89,9 +135,9 @@ export default async function AdministracionPage() {
           icono={<Users className="h-5 w-5" />}
         />
         <TarjetaEstadistica
-          titulo="Productores (usuario)"
-          valor={totalUsuarios}
-          descripcion="Rol asignado por defecto"
+          titulo="Cuentas activas"
+          valor={totalActivos}
+          descripcion={`Rol usuario: ${totalUsuarios}`}
           icono={<UserCheck className="h-5 w-5" />}
         />
         <TarjetaEstadistica
@@ -113,6 +159,18 @@ export default async function AdministracionPage() {
           {"UPDATE public.perfiles SET rol = 'administrador' WHERE correo = 'usuario@ejemplo.com';"}
         </code>
       </div>
+
+      <GestionUsuarios
+        perfiles={perfiles.map((p) => ({
+          id: p.id,
+          correo: p.correo,
+          nombre: p.nombre,
+          activo: p.activo,
+          rol: p.rol,
+        }))}
+        productores={opcionesProductores}
+        usuarioActualId={usuarioActual?.id ?? null}
+      />
 
       {/* Vista móvil en tarjetas */}
       <div className="grid gap-3 sm:hidden">
@@ -139,6 +197,12 @@ export default async function AdministracionPage() {
               </span>
             </div>
             <p className="mt-2 text-xs text-forest-dark/75">
+              Acceso:{" "}
+              <span className={p.activo ? "text-forest-dark" : "font-semibold text-red-600"}>
+                {p.activo ? "Activo" : "Inactivo"}
+              </span>
+            </p>
+            <p className="mt-1 text-xs text-forest-dark/75">
               Estado:{" "}
               {p.rol === "administrador"
                 ? "Operador activo"
