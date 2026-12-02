@@ -316,7 +316,7 @@ export async function cambiarEstadoCarga(
     return {
       ok: false,
       mensaje: faltaMigracion
-        ? "Falta aplicar la migración sql/27_estado_carga_productor.sql en Supabase."
+        ? "Falta aplicar la migración sql/30_recogida_sin_ruta.sql (y previamente sql/27_estado_carga_productor.sql) en Supabase."
         : mensajeRpc || "No se pudo actualizar el estado de la carga.",
     };
   }

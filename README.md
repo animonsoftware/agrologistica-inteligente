@@ -1,6 +1,6 @@
 # AgroLogística Inteligente
 
-Sistema web para la planificación y optimización de rutas de recolección de castaña amazónica (*Bertholletia excelsa*) mediante modelado CVRP heterogéneo MILP con HiGHS (y heurística Clarke-Wright Savings + 2-opt como baseline de referencia), visualización vial con Leaflet / OpenRouteService y exportación de informes técnicos DOCX/TXT.
+Sistema web para la planificación y optimización de rutas de recolección de almendra amazónica (*Bertholletia excelsa*) mediante modelado CVRP heterogéneo MILP con HiGHS (y heurística Clarke-Wright Savings + 2-opt como baseline de referencia), visualización vial con Leaflet / OpenRouteService y exportación de informes técnicos DOCX/TXT.
 
 ## Stack tecnológico
 
@@ -19,7 +19,7 @@ Sistema web para la planificación y optimización de rutas de recolección de c
 
 - **Node.js** ≥ 22
 - **npm** ≥ 10
-- Proyecto Supabase con las migraciones `sql/01` a `sql/20` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
+- Proyecto Supabase con las migraciones `sql/01` a `sql/30` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
 
 ## Instalación
 
@@ -81,8 +81,18 @@ Ejecutar manualmente en el SQL Editor de Supabase, en este orden:
 18. `sql/18_privilegios_catalogo.sql` — `GRANT` de tablas de catálogo a `authenticated` y `REVOKE` de columnas sensibles
 19. `sql/19_autogestion_productor_vehiculos.sql` — productor automático al registrarse, RPC `actualizar_mi_productor`, `vehiculo.owner_id`, `precio_combustible_litro` y RLS de vehículos/tarifas para el dueño
 20. `sql/20_autonomia_productor.sql` — autonomía del productor: el administrador solo lee productores, cargas, vehículos y tarifas; solo el dueño escribe lo suyo. El admin puede crear/eliminar registros base sin dueño (sin cuenta).
+21. `sql/21_comunidades_reales.sql` — actualiza el catálogo de comunidades de Amazonia Norte y Distrito 6.
+22. `sql/22_caracteristica_vehiculo.sql` — permite registrar la característica o placa del vehículo como texto libre.
+23. `sql/23_rutas_productor.sql` — rutas creadas y gestionadas por el productor.
+24. `sql/24_permiso_ruta_productor.sql` — permite al productor asignar sus propias cargas a su ruta mediante el GUC local `app.operacion_sistema`.
+25. `sql/25_rutas_optimizadas_productor.sql` — optimización CVRP desde el panel del productor con su propia flota.
+26. `sql/26_cierre_ruta_productor.sql` — cierre de ruta por parte del productor.
+27. `sql/27_estado_carga_productor.sql` — cambio de estado de las cargas propias.
+28. `sql/28_marcar_cargas_recogidas_ruta.sql` — marcado de cargas propias como recogidas dentro de una ruta.
+29. `sql/29_cierre_ruta_cargas_propias.sql` — cierre de rutas compuestas exclusivamente por cargas del productor.
+30. `sql/30_recogida_sin_ruta.sql` — recogida de cargas propias sin ruta asignada (alterna `pendiente` ↔ `recogida`).
 
-> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Hasta entonces las columnas, RPC y políticas no existen.
+> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Las migraciones `21` a `30` habilitan la autonomía de rutas y cargas del productor; en particular, la `30` es obligatoria para marcar como recogida una carga sin ruta. Hasta aplicar cada migración, las columnas, RPC y políticas correspondientes no existen.
 
 ## Promoción manual a administrador
 

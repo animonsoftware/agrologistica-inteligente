@@ -15,23 +15,19 @@ Estado técnico del proyecto respecto a arquitectura, seguridad, base de datos, 
 | **RF-07** Flota vehicular | `/admin/vehiculos` | `public.vehiculo`, `public.vehiculo_tarifa` (`tipo_combustible`, `consumo_litros_100km`) | Implementado (combustible heterogéneo, capacidad y estado) |
 | **RF-08** Matriz dirigida de distancias | `/admin/distancias`, `POST /api/distancias/sincronizar` | `public.distancia`, `public.distancia_centro` (`sql/11`) | Implementado (OpenRouteService servidor + fallback CSV, fuente y dirección) |
 | **RF-09** Configuración de costos | `/admin/costos` | `public.configuracion_costos` (`sql/07`, `10`) | Implementado (`Bs/L`, `L/100km`, `Bs/km`, chofer, ayudante, `cantidad_ayudantes`) |
-| **RF-10** Declaración de cargas | `/admin/cargas`, `/usuario/cargas` | `public.carga` (`owner_id` + RLS) | Implementado (aislamiento multiusuario) |
-| **RF-11** Optimización CVRP (MILP + baseline + aprobación) | `/admin/optimizar`, `/admin/dashboard`, `POST /api/optimizar`, `POST /api/planes/aprobar` | `lib/optimizer/milp.ts`, `solver.ts`, `analisis_plan.ts`, `sql/12` (`rpc_guardar_plan_borrador`, `rpc_aprobar_plan_rutas`) | Implementado (`MILP-HiGHS` + `Clarke-Wright + 2-opt`, borrador sin tocar cargas hasta aprobar) |
+| **RF-10** Declaración de cargas | `/admin/cargas`, `/usuario/cargas` | `public.carga` (`owner_id` + RLS), `rpc_actualizar_estado_carga_productor` (`sql/27`, `30`) | Implementado (aislamiento multiusuario y recogida con o sin ruta) |
+| **RF-11** Optimización CVRP (MILP + baseline + aprobación) | `/admin/optimizar`, `/usuario/optimizar`, `/admin/dashboard`, `POST /api/optimizar`, `POST /api/planes/aprobar` | `lib/optimizer/milp.ts`, `solver.ts`, `analisis_plan.ts`, `sql/12` (`rpc_guardar_plan_borrador`, `rpc_aprobar_plan_rutas`), `sql/25` | Implementado (`MILP-HiGHS` + `Clarke-Wright + 2-opt`, borrador sin tocar cargas hasta aprobar; panel de productor con su flota) |
 | **RF-12** Visualización geográfica | `/admin/rutas`, `/admin/dashboard`, `VisorMapaBase.tsx`, `MapaLeafletCliente.tsx` | `public.ruta`, `public.visita`, `public.comunidad` | Implementado (Leaflet con marcadores numerados, popup kg/km/acumulado y atribución) |
-| **RF-13** Cierre de ruta | `/admin/rutas`, `BotonCerrarRuta.tsx` | `rpc_cerrar_ruta` (`sql/06`) | Implementado (transaccional) |
+| **RF-13** Cierre de ruta | `/admin/rutas`, `/usuario/rutas`, `BotonCerrarRuta.tsx` | `rpc_cerrar_ruta` (`sql/06`), `rpc_cerrar_ruta_productor` (`sql/26`, `29`) | Implementado (transaccional; el productor cierra rutas con cargas propias) |
 | **RF-14** Exportación de plan (JSON, DOCX, TXT UTF-8) | `/admin/optimizar`, `/admin/dashboard`, `GET /api/planes/[id]/informe` | `public.plan_optimizacion`, `lib/optimizer/informes.ts`, `exportar_plan_json()` | Implementado (solo dueño o admin, desde snapshot histórico) |
 | **RF-15** Reportes operativos, usuarios y entorno DEMO | `/admin/reportes`, `/admin/administracion`, `/usuario/dashboard` | `v_cargas_por_comunidad_temporada`, `v_costo_por_vehiculo_ruta`, `sql/13`, `sql/14` | Implementado |
 
-## Pruebas automatizadas (`npm run test` — 11 archivos, 90 pruebas)
+## Pruebas automatizadas (`npm run test` — 22 archivos, 146 pruebas)
 
-- `tests/seguridad/secretos.test.ts` (3): ausencia de claves/secretos expuestos.
-- `tests/seguridad/auth.test.ts` (25): `getSupabaseConfig`, sesión expirada, anónimo, perfil inexistente, guard `proxy.ts`, bloqueo directo `/admin/*`, callback PKCE/Google OAuth mock, logout y política de contraseñas.
-- `tests/modulos/crud_y_rls.test.ts` (13): esquemas Zod vs SQL de los 8 módulos, baja lógica, borrado físico y aislamiento multiusuario en cargas.
-- `tests/optimizer/highs_spike.test.ts` (5): compatibilidad HiGHS WASM en Node.js / Vitest y `time_limit`.
-- `tests/optimizer/milp.test.ts` (13): óptimos verificables, capacidad insuficiente (`INFEASIBLE`), arco faltante (`ERROR`), flota ocupada, 0 km, diésel vs gasolina, ahorro vs baseline.
-- `tests/optimizer/solver.test.ts` (7): heurística Clarke-Wright + 2-opt de referencia.
-- `tests/optimizer/analisis_plan.test.ts` (5): trazabilidad al snapshot, tabla de tramos, ahorro solo cuando es calculable, no afirmación falsa de optimalidad y consulta activa de `configuracion_costos`.
-- `tests/optimizer/informes.test.ts` (6): TXT UTF-8 con acentos, DOCX ZIP/OOXML válido y control de acceso `401/403/200` (dueño/admin).
-- `tests/geo/coordenadas.test.ts` (4): validación de coordenadas y cota inferior Haversine.
-- `tests/geo/routing.test.ts` (6): OpenRouteService mock, geometría, fallback CSV y separación de nodos coincidentes.
-- `tests/database/demo_seed.test.ts` (3): marcado `[DEMO]`/`DEMO-`, limpieza exclusiva y resolución MILP del escenario DEMO.
+- `tests/seguridad/` (3 archivos): secretos expuestos, autenticación/guard de rutas y filtros de aislamiento.
+- `tests/modulos/` (1 archivo): esquemas Zod vs SQL de los módulos, baja lógica y aislamiento multiusuario.
+- `tests/optimizer/` (8 archivos): HiGHS WASM, MILP heterogéneo, heurística Clarke-Wright + 2-opt, análisis de plan, informes, modelo de costos y validación de entrada.
+- `tests/geo/` (2 archivos): coordenadas/Haversine y routing (OpenRouteService mock y fallback CSV).
+- `tests/database/` (8 archivos): verificaciones estáticas de las migraciones SQL (ownership, RLS, RPC, seed DEMO y recogida sin ruta).
+
+> Las pruebas de `tests/database/` validan el texto de las migraciones; la ejecución real de RLS y RPC se comprueba manualmente con `sql/03_pruebas.sql` y `sql/08_pruebas_rls_y_ownership.sql` en Supabase.
