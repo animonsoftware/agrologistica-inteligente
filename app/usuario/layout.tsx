@@ -15,7 +15,12 @@ export default async function UsuarioLayout({ children }: { children: ReactNode 
   }
 
   return (
-    <ShellRol rol={perfil.rol} elementos={NAVEGACION_USUARIO} nombreUsuario={perfil.nombre ?? perfil.correo}>
+    <ShellRol
+      rol={perfil.rol}
+      elementos={NAVEGACION_USUARIO}
+      nombreUsuario={perfil.nombre ?? perfil.correo}
+      imagenFondo="/usuario.png"
+    >
       {children}
     </ShellRol>
   );

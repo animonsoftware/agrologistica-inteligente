@@ -15,7 +15,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <ShellRol rol={perfil.rol} elementos={NAVEGACION_ADMIN} nombreUsuario={perfil.nombre ?? perfil.correo}>
+    <ShellRol
+      rol={perfil.rol}
+      elementos={NAVEGACION_ADMIN}
+      nombreUsuario={perfil.nombre ?? perfil.correo}
+      imagenFondo="/admin.png"
+    >
       {children}
     </ShellRol>
   );

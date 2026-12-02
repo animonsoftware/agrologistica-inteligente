@@ -33,6 +33,7 @@ interface ShellRolProps {
   elementos: ItemNavegacion[];
   children: ReactNode;
   nombreUsuario?: string | null;
+  imagenFondo?: string;
 }
 
 function IconoNavegacion({ icono }: { icono: ItemNavegacion["icono"] }) {
@@ -73,7 +74,13 @@ function IconoNavegacion({ icono }: { icono: ItemNavegacion["icono"] }) {
   }
 }
 
-export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolProps) {
+export function ShellRol({
+  rol,
+  elementos,
+  children,
+  nombreUsuario,
+  imagenFondo,
+}: ShellRolProps) {
   const pathname = usePathname();
   const [menuAbierto, setMenuAbierto] = useState(false);
 
@@ -188,8 +195,20 @@ export function ShellRol({ rol, elementos, children, nombreUsuario }: ShellRolPr
       </aside>
 
       {/* Contenido principal */}
-      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-6xl min-w-0 space-y-6">{children}</div>
+      <main className="relative min-w-0 flex-1 overflow-hidden p-4 sm:p-6 lg:p-8">
+        {imagenFondo ? (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-cover bg-center bg-fixed"
+              style={{ backgroundImage: `url('${imagenFondo}')` }}
+            />
+            <div aria-hidden="true" className="absolute inset-0 bg-cream/50" />
+          </>
+        ) : null}
+        <div className="relative z-10 mx-auto w-full max-w-6xl min-w-0 space-y-6">
+          {children}
+        </div>
       </main>
     </div>
   );
