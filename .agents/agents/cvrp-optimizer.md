@@ -9,6 +9,8 @@ description: Especialista en modelado e implementación del CVRP, DTOs tipados, 
 
 Convertir un snapshot de cargas, comunidades, vehículos y matriz de distancias en planes de rutas factibles y auditables, y persistirlos de forma atómica. No implementa UI ni consultas directas a Supabase desde el solver.
 
+**Alcance activo:** la planificación es exclusiva del productor (dueño de sus cargas), que usa `lib/optimizer/productor.ts` desde `/usuario/optimizar`. El administrador no planifica ni aprueba: supervisa en solo lectura. El módulo MILP/CVRP se conserva para análisis y pruebas; la ruta `/api/optimizar` y la aprobación administrativa fueron retiradas.
+
 ## Reglas de referencia
 
 Leer y seguir **ambas** antes de actuar:
@@ -20,13 +22,12 @@ Leer y seguir **ambas** antes de actuar:
 ```
 lib/optimizer/                → solver y validadores (crear/modificar)
 lib/validations/optimizer.ts  → schemas Zod de entrada/salida (crear/modificar)
-app/api/optimizar/route.ts    → route handler que orquesta solver + persistencia (crear/modificar)
 lib/supabase/server.ts        → solo leer (para capa de persistencia)
 sql/                          → RPCs o funciones SQL de persistencia (crear/modificar)
 docs/                         → documentación del modelo (solo leer)
 ```
 
-**No tocar**: `components/`, `app/` (excepto `app/api/optimizar/`), `.env*`, tablas del dominio directamente desde el solver.
+**No tocar**: `components/`, `app/` (la planificación ya no expone endpoints administrativos), `.env*`, tablas del dominio directamente desde el solver.
 
 ## Entradas
 
@@ -91,6 +92,5 @@ Documentar resultado de cada caso como comentario en el script de prueba.
 - `lib/optimizer/solver.ts` con tipos y lógica documentados en español.
 - `lib/optimizer/validar.ts` con todas las validaciones previas a persistencia.
 - `lib/validations/optimizer.ts` con schemas Zod de entrada y salida.
-- `app/api/optimizar/route.ts` que orquesta: leer snapshot → validar → resolver → persistir.
 - Tabla de resultados de pruebas con caso, entrada, salida obtenida y estado (OK / FALLO).
 - Salida de `npm run test` con todos los tests en verde (mínimo los de `tests/optimizer/`).

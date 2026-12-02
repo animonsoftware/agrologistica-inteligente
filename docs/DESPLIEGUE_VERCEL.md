@@ -10,7 +10,7 @@
 - **Por qué NO Edge Runtime:** `highs` utiliza `highs.wasm` (~3.98 MB). Edge Runtime no soporta binarios WASM de este tamaño ni acceso estándar de Node.js al sistema de archivos.
 - **Output File Tracing (`next.config.ts`):**
   - `serverExternalPackages: ["highs"]` evita que webpack/Turbopack empaquete el cargador JS de HiGHS rompiendo la ruta relativa a `highs.wasm`.
-  - `outputFileTracingIncludes` fuerza la inclusión de `./node_modules/highs/build/**/*` dentro del trace serverless de `/api/optimizar`.
+  - `outputFileTracingIncludes` se retiró: la planificación es exclusiva del productor (heurística) y ninguna ruta activa importa `highs`. El paquete permanece solo para el módulo de análisis y las pruebas.
 
 ---
 
@@ -24,9 +24,7 @@ Para operar de forma segura dentro del límite vigente incluso en plan Hobby (o 
 
 | Route Handler | `maxDuration` | Justificación |
 |---|---|---|
-| `app/api/optimizar/route.ts` | `60 s` | El solver MILP acota `time_limit_seg` a un máximo de `55 s`, dejando `5 s` de margen para consultas Supabase, validación y fallback heurístico. |
 | `app/api/planes/[id]/informe/route.ts` | `30 s` | Generación DOCX (`docx`) o TXT UTF-8 en memoria desde snapshot histórico. |
-| `app/api/planes/aprobar/route.ts` | `30 s` | Ejecución de RPC transaccional `rpc_aprobar_plan_rutas` en Supabase. |
 | `app/api/distancias/sincronizar/route.ts` | `30 s` | Consulta externa a OpenRouteService / importación CSV. |
 
 > Si la aplicación escala a instancias CVRP grandes que requieran más tiempo, debe ejecutarse desde un worker dedicado fuera del request HTTP o aumentar `maxDuration` dentro del límite del plan activo.
@@ -91,4 +89,4 @@ WHERE correo = 'administrador@ejemplo.com';
 3. Configurar Site URL, Redirect URLs y el proveedor Google según la sección 4.
 4. Promover manualmente al menos una cuenta a `administrador` y comprobar que `/admin/administracion` muestra el estado `Activo`/`Inactivo`.
 5. Verificar localmente `npm run lint`, `npm run typecheck`, `npm run test` y `npm run build`.
-6. Confirmar que `highs.wasm` aparece en `.next/server/app/api/optimizar/route.js.nft.json` y que no hay secretos en `.next/static/`.
+6. Confirmar que no existen `.next/server/app/api/optimizar/` ni `.next/server/app/api/planes/aprobar/` (planificación exclusiva del productor) y que no hay secretos en `.next/static/`.

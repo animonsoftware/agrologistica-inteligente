@@ -65,7 +65,7 @@ export default async function DetallePlanPage({
     <div className="space-y-6">
       <EncabezadoPagina
         titulo={plan ? `Plan #${plan.id_plan}` : "Detalle de plan"}
-        descripcion="Revisa el snapshot completo del plan y apruébalo para crear las rutas y asignar las cargas."
+        descripcion="Consulta el snapshot completo del plan en modo lectura. La planificación y asignación de rutas la realiza el productor desde su panel."
         accion={
           <Link
             href="/admin/planes"

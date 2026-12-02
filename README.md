@@ -1,6 +1,6 @@
 # AgroLogística Inteligente
 
-Sistema web para la planificación y optimización de rutas de recolección de almendra amazónica (*Bertholletia excelsa*) mediante modelado CVRP heterogéneo MILP con HiGHS (y heurística Clarke-Wright Savings + 2-opt como baseline de referencia), visualización vial con Leaflet / OpenRouteService y exportación de informes técnicos DOCX/TXT.
+Sistema web para la planificación de rutas de recolección de almendra amazónica (*Bertholletia excelsa*). El productor, dueño de sus cargas, es quien planifica sus rutas desde su panel mediante asignación heurística por capacidad y costo; el administrador solo supervisa. Incluye módulo CVRP heterogéneo MILP con HiGHS (Clarke-Wright Savings + 2-opt como baseline) para análisis y pruebas, visualización vial con Leaflet / OpenRouteService y exportación de informes técnicos DOCX/TXT.
 
 ## Stack tecnológico
 
@@ -19,7 +19,7 @@ Sistema web para la planificación y optimización de rutas de recolección de a
 
 - **Node.js** ≥ 22
 - **npm** ≥ 10
-- Proyecto Supabase con las migraciones `sql/01` a `sql/30` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
+- Proyecto Supabase con las migraciones `sql/01` a `sql/31` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
 
 ## Instalación
 
@@ -72,7 +72,7 @@ Ejecutar manualmente en el SQL Editor de Supabase, en este orden:
 9. `sql/09_vistas_reportes.sql` — vistas de reportes y `exportar_plan_json`
 10. `sql/10_baja_logica_y_ayudantes.sql` — `cantidad_ayudantes` y baja lógica (`activo`)
 11. `sql/11_distancias_fuente_y_geometria.sql` — fuente, fecha de actualización y geometría vial en distancias
-12. `sql/12_aprobacion_plan_optimizacion.sql` — borrador (`rpc_guardar_plan_borrador`) y aprobación (`rpc_aprobar_plan_rutas`)
+12. `sql/12_aprobacion_plan_optimizacion.sql` — borrador (`rpc_guardar_plan_borrador`) y aprobación (`rpc_aprobar_plan_rutas`); revocadas por la `31`
 13. `sql/13_seed_demo.sql` — **solo DEMO**: datos ficticios marcados `[DEMO]` / `DEMO-`
 14. `sql/14_limpiar_demo.sql` — **solo DEMO**: elimina únicamente las filas marcadas como DEMO
 15. `sql/15_reparar_perfiles_faltantes.sql` — re-aplica el trigger y crea perfiles ausentes de cuentas ya registradas
@@ -91,8 +91,9 @@ Ejecutar manualmente en el SQL Editor de Supabase, en este orden:
 28. `sql/28_marcar_cargas_recogidas_ruta.sql` — marcado de cargas propias como recogidas dentro de una ruta.
 29. `sql/29_cierre_ruta_cargas_propias.sql` — cierre de rutas compuestas exclusivamente por cargas del productor.
 30. `sql/30_recogida_sin_ruta.sql` — recogida de cargas propias sin ruta asignada (alterna `pendiente` ↔ `recogida`).
+31. `sql/31_solo_productor_planifica.sql` — revoca la planificación administrativa: el productor crea sus rutas y el administrador queda en solo lectura.
 
-> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Las migraciones `21` a `30` habilitan la autonomía de rutas y cargas del productor; en particular, la `30` es obligatoria para marcar como recogida una carga sin ruta. Hasta aplicar cada migración, las columnas, RPC y políticas correspondientes no existen.
+> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Las migraciones `21` a `31` habilitan la autonomía de rutas y cargas del productor; en particular, la `30` es obligatoria para marcar como recogida una carga sin ruta y la `31` desactiva la planificación/aprobación administrativa. Hasta aplicar cada migración, las columnas, RPC y políticas correspondientes no existen.
 
 ## Promoción manual a administrador
 
@@ -109,6 +110,8 @@ El cambio de `activo` y la vinculación con productores sí se gestionan desde `
 ## Autoservicio del productor
 
 La migración `19` crea un registro `public.productor` vacío para cada cuenta nueva y lo vincula a su perfil. El usuario completa su CI, nombre, teléfono y comunidad en `/usuario/perfil` mediante la RPC `actualizar_mi_productor` (verifica `owner_id = auth.uid()`). En `/usuario/vehiculos` registra sus propios vehículos (`owner_id = auth.uid()`) con sus costos variables: precio del combustible por litro, consumo L/100 km, mantenimiento por km, pago de chofer y pago por ayudante (Bs/viaje). El sistema deriva `combustible_por_km` y `costo_por_km`, de modo que los vehículos del productor entran a la flota del optimizador sin cambios de esquema. Las RLS de `vehiculo` y `vehiculo_tarifa` permiten al dueño administrar solo sus filas.
+
+La planificación de rutas también es del productor: desde `/usuario/optimizar` asigna sus propias cargas a sus vehículos (heurística por capacidad y costo) y desde `/usuario/rutas` revisa, cierra y marca recogidas sus rutas. La migración `31` revoca las RPC administrativas `rpc_guardar_plan_borrador` y `rpc_aprobar_plan_rutas`, por lo que el administrador ya no crea ni aprueba planes: supervisa el historial en `/admin/planes` y las rutas en `/admin/rutas` en modo lectura.
 
 La migración `20` cierra el modelo de autonomía: el administrador conserva **solo lectura** sobre productores, cargas, vehículos y tarifas de los productores. Ningún panel administrativo modifica datos personales, cantidades, fechas ni costos del productor; esas acciones quedan en `/usuario/perfil`, `/usuario/cargas` y `/usuario/vehiculos`. La excepción acotada es la alta de registros base sin cuenta (`owner_id IS NULL`) para casos históricos: el admin puede crearlos, editarlos o eliminarlos mientras no tengan cargas ni cuenta vinculada. Al vincular una cuenta, el productor pasa a administrar su registro.
 

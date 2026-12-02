@@ -8,8 +8,6 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { construirAnalisisPlan } from "@/lib/optimizer/analisis_plan";
 import { validarPlanAntesDePersistir } from "@/lib/optimizer/validar";
 import type { EntradaSolver, SalidaSolver } from "@/lib/validations/optimizer";
@@ -181,15 +179,5 @@ describe("construirAnalisisPlan — trazabilidad estricta al snapshot", () => {
     const validacion = validarPlanAntesDePersistir(ENTRADA_BASE, SALIDA_MILP_OPTIMAL);
     expect(validacion.valido).toBe(true);
     expect(validacion.errores).toHaveLength(0);
-  });
-
-  it("app/api/optimizar/route.ts consulta configuracion_costos activa ordenada por actualizado_en", () => {
-    const codigo = readFileSync(
-      join(process.cwd(), "app/api/optimizar/route.ts"),
-      "utf8"
-    );
-    expect(codigo).toContain('.eq("activa", true)');
-    expect(codigo).toContain('.order("actualizado_en"');
-    expect(codigo).not.toContain("creado_en");
   });
 });

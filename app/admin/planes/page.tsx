@@ -152,7 +152,7 @@ export default async function PlanesPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Historial de planes"
-        descripcion="Planes guardados por el optimizador CVRP con su estado de aprobación, algoritmo y Certificado de optimalidad cuando el solver lo demuestra."
+        descripcion="Historial de planes registrado por el optimizador CVRP, con su algoritmo y Certificado de optimalidad cuando el solver lo demuestra. Solo lectura: la planificación corresponde al productor."
       />
 
       {error ? (

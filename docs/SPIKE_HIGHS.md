@@ -36,7 +36,7 @@ node_modules/highs/
 
 **Tamaño del WASM:** 3.9 MB.  
 Vercel serverless functions (Node.js runtime) admiten WASM de cualquier tamaño.  
-Vercel **Edge Runtime** no admite WASM > 1 MB, por lo que la ruta `/api/optimizar` **debe declarar `export const runtime = "nodejs"`**.
+Vercel **Edge Runtime** no admite WASM > 1 MB, por lo que cualquier ruta que use HiGHS **debe declarar `export const runtime = "nodejs"`**. Nota: la ruta `/api/optimizar` se retiró al pasar la planificación al productor; este spike queda como referencia del módulo MILP, que hoy se usa solo en análisis y pruebas.
 
 ---
 

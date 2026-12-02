@@ -6,7 +6,7 @@ Documento raíz de gobernanza. Aplica a **todo agente, contributor o sesión de 
 
 ## Propósito del proyecto
 
-Aplicación web para planificar la recolección de almendra: productores declaran cargas, se registran comunidades, centros de acopio y vehículos, y el sistema calcula rutas de recolección optimizadas (modelo CVRP). Todo el producto y la documentación están en **español**.
+Aplicación web para planificar la recolección de almendra: productores declaran cargas, se registran comunidades, centros de acopio y vehículos, y cada productor planifica sus propias rutas (dueño de sus cargas); el administrador solo supervisa. Todo el producto y la documentación están en **español**.
 
 ---
 

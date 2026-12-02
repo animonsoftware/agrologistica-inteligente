@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -29,7 +28,6 @@ interface ResultadoPlanDetalladoProps {
   coordenadas?: CoordenadaComunidad[];
   idPlan?: number | null;
   estadoPlan?: EstadoPlanPersistido | null;
-  onPlanAprobado?: () => void;
 }
 
 function formatearBs(valor: number): string {
@@ -45,66 +43,13 @@ export function ResultadoPlanDetallado({
   salidaHeuristica = null,
   coordenadas = [],
   idPlan = null,
-  estadoPlan: estadoPlanInicial = null,
-  onPlanAprobado,
+  estadoPlan = null,
 }: ResultadoPlanDetalladoProps) {
-  const router = useRouter();
-  const [estadoPlan, setEstadoPlan] = useState<EstadoPlanPersistido | null>(
-    estadoPlanInicial
-  );
-  const [reemplazarPlanificadas, setReemplazarPlanificadas] = useState(false);
-  const [aprobando, setAprobando] = useState(false);
-  const [mensajeAprobacion, setMensajeAprobacion] = useState<string | null>(null);
-  const [errorAprobacion, setErrorAprobacion] = useState<string | null>(null);
-
   const analisis = useMemo(
     () =>
       construirAnalisisPlan(entrada, salida, salidaHeuristica, coordenadas),
     [entrada, salida, salidaHeuristica, coordenadas]
   );
-
-  async function manejarAprobar() {
-    if (!idPlan) return;
-    setAprobando(true);
-    setErrorAprobacion(null);
-    setMensajeAprobacion(null);
-
-    try {
-      const res = await fetch("/api/planes/aprobar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id_plan: idPlan,
-          reemplazar_planificadas: reemplazarPlanificadas,
-        }),
-      });
-      const json = (await res.json()) as {
-        error?: string;
-        mensaje?: string;
-      };
-
-      if (!res.ok) {
-        setErrorAprobacion(
-          json.error ?? "No se pudo aprobar el plan de rutas."
-        );
-        return;
-      }
-
-      setEstadoPlan("aprobado");
-      setMensajeAprobacion(
-        json.mensaje ??
-          "Plan aprobado correctamente. Cargas asignadas y rutas planificadas creadas."
-      );
-      onPlanAprobado?.();
-      router.refresh();
-    } catch (err) {
-      setErrorAprobacion(
-        err instanceof Error ? err.message : "Error de red al aprobar el plan."
-      );
-    } finally {
-      setAprobando(false);
-    }
-  }
 
   return (
     <section
@@ -188,55 +133,6 @@ export function ResultadoPlanDetallado({
           ) : null}
         </div>
       </div>
-
-      {/* Barra de aprobación cuando el plan está guardado como borrador */}
-      {idPlan !== null && estadoPlan === "borrador" && analisis.factible && analisis.total_rutas > 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-amber-950">
-              Plan guardado en borrador — las cargas aún no han sido modificadas
-            </p>
-            <p className="text-xs text-amber-900/90">
-              Al aprobar este plan se crearán las rutas planificadas y las cargas asignadas pasarán de{" "}
-              <code>pendiente</code> a <code>asignada</code>.
-            </p>
-            <label className="mt-1 inline-flex cursor-pointer items-center gap-2 text-xs text-amber-950">
-              <input
-                type="checkbox"
-                checked={reemplazarPlanificadas}
-                onChange={(e) => setReemplazarPlanificadas(e.target.checked)}
-                className="accent-castana"
-              />
-              Reemplazar rutas en estado planificada del mismo centro y fecha
-            </label>
-          </div>
-          <button
-            type="button"
-            onClick={manejarAprobar}
-            disabled={aprobando}
-            className="shrink-0 rounded-lg bg-castana px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-castana/90 disabled:opacity-50"
-          >
-            {aprobando ? "Aprobando plan…" : "Aprobar plan y asignar cargas"}
-          </button>
-        </div>
-      ) : null}
-
-      {mensajeAprobacion ? (
-        <div
-          role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900"
-        >
-          {mensajeAprobacion}
-        </div>
-      ) : null}
-      {errorAprobacion ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-900"
-        >
-          {errorAprobacion}
-        </div>
-      ) : null}
 
       {/* Indicadores generales + desglose completo de costos */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

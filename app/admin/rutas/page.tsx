@@ -186,7 +186,7 @@ export default async function RutasAdminPage() {
         datos={rutas}
         claveFila={(r) => r.id_ruta}
         tituloVacio="Sin rutas generadas"
-        mensajeVacio="Usa el módulo Optimizar para generar el primer plan de rutas."
+        mensajeVacio="Las rutas las genera el productor desde su panel de optimización; aquí se supervisan."
       />
     </div>
   );

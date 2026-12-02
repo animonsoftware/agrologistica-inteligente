@@ -89,7 +89,7 @@ export default async function AdminDashboardPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Panel de administración"
-        descripcion="Resumen operativo de recolección, flota, cargas pendientes y último plan del optimizador."
+        descripcion="Resumen operativo de recolección, flota, cargas pendientes y último plan del optimizador (solo lectura)."
       />
 
       {erroresConsulta.length > 0 ? (
