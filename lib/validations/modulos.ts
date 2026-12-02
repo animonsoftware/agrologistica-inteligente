@@ -225,6 +225,24 @@ export const esquemaVehiculoPropio = z
     }
   );
 
+export const esquemaRutaProductor = z.object({
+  id_vehiculo: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona un vehículo."),
+  id_centro: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona un centro de acopio."),
+  fecha: z
+    .string()
+    .regex(FECHA_ISO, "Fecha de ruta inválida (AAAA-MM-DD)."),
+  ids_carga: z
+    .array(z.coerce.number().int().positive())
+    .min(1, "Selecciona al menos una carga pendiente.")
+    .max(200, "Selecciona como máximo 200 cargas por ruta."),
+});
+
 export const esquemaConfiguracionCostos = z.object({
   nombre: z
     .string()
