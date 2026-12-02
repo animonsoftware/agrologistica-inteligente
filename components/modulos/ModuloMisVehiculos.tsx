@@ -30,7 +30,7 @@ export interface VehiculoPropio {
 }
 
 const COLUMNAS: ColumnaModulo<VehiculoPropio>[] = [
-  { clave: "placa", encabezado: "Placa", renderizar: (v) => v.placa },
+  { clave: "placa", encabezado: "Característica / placa", renderizar: (v) => v.placa },
   {
     clave: "capacidad_kg",
     encabezado: "Capacidad (kg)",
@@ -77,10 +77,10 @@ const COLUMNAS: ColumnaModulo<VehiculoPropio>[] = [
 const CAMPOS: DefinicionCampo<VehiculoPropio>[] = [
   {
     clave: "placa",
-    etiqueta: "Placa",
+    etiqueta: "Característica o placa",
     tipo: "text",
     requerido: true,
-    placeholder: "Ej: 4582-BND",
+    placeholder: "Ej: 4582-BND, camioneta blanca",
   },
   {
     clave: "capacidad_kg",

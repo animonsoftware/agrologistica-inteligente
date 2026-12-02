@@ -100,7 +100,7 @@ export async function crearMiVehiculo(
 
   if (error || !creado) {
     if (error?.code === "23505") {
-      return { ok: false, mensaje: "Ya existe un vehículo registrado con esa placa." };
+      return { ok: false, mensaje: "Ya existe un vehículo registrado con esa característica o placa." };
     }
     return {
       ok: false,
@@ -181,7 +181,7 @@ export async function editarMiVehiculo(
 
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, mensaje: "Ya existe un vehículo registrado con esa placa." };
+      return { ok: false, mensaje: "Ya existe un vehículo registrado con esa característica o placa." };
     }
     return { ok: false, mensaje: "No se pudo actualizar el vehículo: " + error.message };
   }

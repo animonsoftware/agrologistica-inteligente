@@ -12,7 +12,7 @@ type VehiculoFila = Vehiculo & {
 };
 
 const COLUMNAS: ColumnaModulo<VehiculoFila>[] = [
-  { clave: "placa", encabezado: "Placa", renderizar: (v) => v.placa },
+  { clave: "placa", encabezado: "Característica / placa", renderizar: (v) => v.placa },
   {
     clave: "capacidad_kg",
     encabezado: "Capacidad (kg)",
@@ -41,7 +41,7 @@ const COLUMNAS: ColumnaModulo<VehiculoFila>[] = [
 ];
 
 const CAMPOS: DefinicionCampo<VehiculoFila>[] = [
-  { clave: "placa", etiqueta: "Placa", tipo: "text", requerido: true, placeholder: "Ej: 4582-BND" },
+  { clave: "placa", etiqueta: "Característica o placa", tipo: "text", requerido: true, placeholder: "Ej: 4582-BND, camioneta blanca" },
   { clave: "capacidad_kg", etiqueta: "Capacidad (kg)", tipo: "number", requerido: true, step: "0.01", min: "1" },
   { clave: "costo_por_km", etiqueta: "Costo referencial (Bs/km)", tipo: "number", requerido: true, step: "0.01", min: "0.01" },
   {

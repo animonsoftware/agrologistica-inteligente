@@ -98,8 +98,8 @@ export const esquemaVehiculo = z.object({
   placa: z
     .string()
     .trim()
-    .min(4, "La placa debe tener al menos 4 caracteres.")
-    .max(10, "La placa no puede superar 10 caracteres."),
+    .min(2, "La característica o placa debe tener al menos 2 caracteres.")
+    .max(80, "La característica o placa no puede superar 80 caracteres."),
   capacidad_kg: z.coerce
     .number()
     .positive("La capacidad debe ser mayor a 0 kg."),
@@ -178,8 +178,8 @@ export const esquemaVehiculoPropio = z
     placa: z
       .string()
       .trim()
-      .min(4, "La placa debe tener al menos 4 caracteres.")
-      .max(10, "La placa no puede superar 10 caracteres."),
+      .min(2, "La característica o placa debe tener al menos 2 caracteres.")
+      .max(80, "La característica o placa no puede superar 80 caracteres."),
     capacidad_kg: z.coerce
       .number()
       .positive("La capacidad debe ser mayor a 0 kg."),
