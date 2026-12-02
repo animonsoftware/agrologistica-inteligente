@@ -12,6 +12,7 @@ import {
   type VehiculoRutaOpcion,
 } from "@/components/rutas/FormularioRutaProductor";
 import { BotonCerrarRutaProductor } from "@/components/rutas/BotonCerrarRutaProductor";
+import { BotonMarcarRecogidasRutaProductor } from "@/components/rutas/BotonMarcarRecogidasRutaProductor";
 import type { Ruta } from "@/lib/types/dominio";
 import { filtroCargasPropias } from "@/lib/supabase/filtros";
 
@@ -19,6 +20,9 @@ type FilaRuta = Ruta & {
   vehiculo_placa: string;
   centro_nombre: string;
   puede_gestionar: boolean;
+  mis_cargas_total: number;
+  mis_cargas_asignadas: number;
+  mis_cargas_recogidas: number;
 };
 
 const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
@@ -40,23 +44,55 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
   },
   { clave: "estado", encabezado: "Estado", renderizar: (r) => r.estado },
   {
+    clave: "mis_cargas",
+    encabezado: "Mis cargas",
+    alineacion: "centro",
+    renderizar: (r) => {
+      if (r.mis_cargas_total === 0) return "—";
+
+      return (
+        <div className="text-xs">
+          <span className="font-semibold text-forest-dark">
+            {r.mis_cargas_recogidas}/{r.mis_cargas_total}
+          </span>{" "}
+          recogidas
+          {r.mis_cargas_asignadas > 0 ? (
+            <span className="mt-0.5 block text-amber-800">
+              {r.mis_cargas_asignadas} por recoger
+            </span>
+          ) : null}
+        </div>
+      );
+    },
+  },
+  {
     clave: "acciones",
     encabezado: "Acciones",
     alineacion: "centro",
     renderizar: (r) => {
-      if (!r.puede_gestionar) {
+      const puedeMarcar = r.mis_cargas_asignadas > 0;
+
+      if (!r.puede_gestionar && !puedeMarcar) {
         return <span className="text-xs text-forest/60">Solo lectura</span>;
       }
 
       return (
         <div className="flex flex-col items-center gap-1.5">
-          <a
-            href={`/api/mis-rutas/${r.id_ruta}/cvrp?formato=txt`}
-            className="rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
-          >
-            Descargar CVRP
-          </a>
-          {r.estado !== "completada" ? (
+          {r.puede_gestionar ? (
+            <a
+              href={`/api/mis-rutas/${r.id_ruta}/cvrp?formato=txt`}
+              className="rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
+            >
+              Descargar CVRP
+            </a>
+          ) : null}
+          {puedeMarcar ? (
+            <BotonMarcarRecogidasRutaProductor
+              idRuta={r.id_ruta}
+              cantidadPendiente={r.mis_cargas_asignadas}
+            />
+          ) : null}
+          {r.puede_gestionar && r.estado !== "completada" ? (
             <BotonCerrarRutaProductor idRuta={r.id_ruta} />
           ) : null}
         </div>
@@ -82,7 +118,7 @@ export default async function UsuarioRutasPage() {
   ] = await Promise.all([
     supabase
       .from("carga")
-      .select("id_ruta")
+      .select("id_ruta, estado")
       .or(filtroCargasPropias(perfil))
       .not("id_ruta", "is", null),
     supabase.rpc("rpc_mis_rutas_gestionables"),
@@ -121,6 +157,23 @@ export default async function UsuarioRutasPage() {
     )
   );
 
+  const resumenCargasPorRuta = new Map<
+    number,
+    { total: number; asignadas: number; recogidas: number }
+  >();
+  for (const c of cargasAsignadasRes.data ?? []) {
+    if (typeof c.id_ruta !== "number") continue;
+    const resumen = resumenCargasPorRuta.get(c.id_ruta) ?? {
+      total: 0,
+      asignadas: 0,
+      recogidas: 0,
+    };
+    resumen.total += 1;
+    if (c.estado === "asignada") resumen.asignadas += 1;
+    if (c.estado === "recogida") resumen.recogidas += 1;
+    resumenCargasPorRuta.set(c.id_ruta, resumen);
+  }
+
   const { data: rutasRaw, error: errorRutas } = idsRuta.length
     ? await supabase
         .from("ruta")
@@ -141,24 +194,35 @@ export default async function UsuarioRutasPage() {
   const rutas: FilaRuta[] =
     errorRutas || cargasAsignadasRes.error
       ? []
-      : (rutasRaw ?? []).map((r) => ({
-          id_ruta: r.id_ruta,
-          fecha: r.fecha,
-          distancia_total_km: Number(r.distancia_total_km),
-          costo_total: Number(r.costo_total),
-          estado: r.estado,
-          id_vehiculo: r.id_vehiculo,
-          id_centro: r.id_centro,
-          vehiculo_placa:
-            (Array.isArray(r.vehiculo)
-              ? r.vehiculo[0]?.placa
-              : (r.vehiculo as { placa: string } | null)?.placa) ?? "—",
-          centro_nombre:
-            (Array.isArray(r.centro_acopio)
-              ? r.centro_acopio[0]?.nombre
-              : (r.centro_acopio as { nombre: string } | null)?.nombre) ?? "—",
-          puede_gestionar: rutasGestionables.has(Number(r.id_ruta)),
-        }));
+      : (rutasRaw ?? []).map((r) => {
+          const resumen = resumenCargasPorRuta.get(r.id_ruta) ?? {
+            total: 0,
+            asignadas: 0,
+            recogidas: 0,
+          };
+
+          return {
+            id_ruta: r.id_ruta,
+            fecha: r.fecha,
+            distancia_total_km: Number(r.distancia_total_km),
+            costo_total: Number(r.costo_total),
+            estado: r.estado,
+            id_vehiculo: r.id_vehiculo,
+            id_centro: r.id_centro,
+            vehiculo_placa:
+              (Array.isArray(r.vehiculo)
+                ? r.vehiculo[0]?.placa
+                : (r.vehiculo as { placa: string } | null)?.placa) ?? "—",
+            centro_nombre:
+              (Array.isArray(r.centro_acopio)
+                ? r.centro_acopio[0]?.nombre
+                : (r.centro_acopio as { nombre: string } | null)?.nombre) ?? "—",
+            puede_gestionar: rutasGestionables.has(Number(r.id_ruta)),
+            mis_cargas_total: resumen.total,
+            mis_cargas_asignadas: resumen.asignadas,
+            mis_cargas_recogidas: resumen.recogidas,
+          };
+        });
 
   const vehiculos: VehiculoRutaOpcion[] = (vehiculosRes.data ?? []).map((v) => ({
     id_vehiculo: v.id_vehiculo,
@@ -206,6 +270,12 @@ export default async function UsuarioRutasPage() {
       <EncabezadoPagina
         titulo="Mis rutas"
         descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y descarga el CVRP de tus rutas propias."
+      />
+
+      <AlertaEstado
+        tipo="info"
+        titulo="Marcar tus cargas como recogidas"
+        mensaje="Usa «Marcar recogidas» en Acciones para confirmar que tus cargas fueron recolectadas sin cerrar la ruta. «Cerrar ruta» además completa la ruta y solo está disponible para tus rutas propias."
       />
 
       {errorRutas || cargasAsignadasRes.error || errorGestion ? (

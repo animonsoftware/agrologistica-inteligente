@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { esquemaRutaProductor } from "@/lib/validations/modulos";
 import type { EstadoAccion } from "./comunidades";
+
+const esquemaIdRuta = z.coerce.number().int().positive("ID de ruta inválido.");
 
 /**
  * Crea una ruta manual para el productor autenticado llamando al RPC
@@ -66,5 +69,64 @@ export async function crearMiRuta(
       Number.isFinite(idRuta) && idRuta > 0
         ? `Ruta #${idRuta} creada con ${cantCargas} carga(s) asignada(s).`
         : `Ruta creada con ${cantCargas} carga(s) asignada(s).`,
+  };
+}
+
+/**
+ * Marca como recogidas las cargas propias de una ruta sin cerrarla.
+ * La RPC valida sesión, ruta y propiedad de cada carga; no toca cargas ajenas.
+ */
+export async function marcarCargasRecogidasDeRuta(
+  idRuta: number
+): Promise<EstadoAccion> {
+  const auth = await requireRole("usuario");
+  if (!auth.autorizado) {
+    return {
+      ok: false,
+      mensaje: "No autorizado para marcar cargas como recogidas.",
+    };
+  }
+
+  const parsed = esquemaIdRuta.safeParse(idRuta);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      mensaje: parsed.error.issues[0]?.message ?? "ID de ruta inválido.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc(
+    "rpc_marcar_cargas_recogidas_ruta_productor",
+    { p_id_ruta: parsed.data }
+  );
+
+  if (error) {
+    const mensajeRpc = String(error.message ?? "");
+    const faltaMigracion =
+      error.code === "PGRST202" ||
+      mensajeRpc.includes("rpc_marcar_cargas_recogidas_ruta_productor");
+    return {
+      ok: false,
+      mensaje: faltaMigracion
+        ? "Falta aplicar la migración sql/28_marcar_cargas_recogidas_ruta.sql en Supabase."
+        : mensajeRpc || "No se pudieron marcar tus cargas como recogidas.",
+    };
+  }
+
+  revalidatePath("/usuario/rutas");
+  revalidatePath("/usuario/cargas");
+  revalidatePath("/usuario/dashboard");
+  revalidatePath("/admin/rutas");
+  revalidatePath("/admin/cargas");
+  revalidatePath("/admin/dashboard");
+
+  const actualizadas = Number(data ?? 0);
+  return {
+    ok: true,
+    mensaje:
+      actualizadas > 0
+        ? `${actualizadas} carga(s) marcada(s) como recogida(s).`
+        : "Tus cargas ya estaban recogidas.",
   };
 }
