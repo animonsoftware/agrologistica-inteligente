@@ -129,7 +129,7 @@ export default async function UsuarioDashboardPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo={`Panel de productor${resumen?.perfil.nombre ? ` — ${resumen.perfil.nombre}` : ""}`}
-        descripcion="Resumen de tus cargas de castaña amazónica, temporada activa y último plan calculado."
+        descripcion="Resumen de tus cargas de castaña amazónica, temporada activa y últimas rutas."
         accion={
           <Link
             href="/usuario/cargas"
@@ -143,7 +143,7 @@ export default async function UsuarioDashboardPage() {
       <AlertaEstado
         tipo="info"
         titulo="Tus datos, tus decisiones"
-        mensaje="Tú declaras tus cargas y registras tus vehículos con sus costos. El administrador los consulta para planificar la recolección, pero no puede modificar tus cantidades, tus datos personales ni tus tarifas."
+        mensaje="Tú declaras tus cargas, registras tus vehículos con sus costos y puedes optimizar tus propias rutas. El administrador supervisa la operación, pero no puede modificar tus cantidades, tus datos personales ni tus tarifas."
       />
 
       {error || (data && !resumen) ? (
@@ -241,7 +241,15 @@ export default async function UsuarioDashboardPage() {
         <EstadoVacio
           icono={<Route className="h-6 w-6" />}
           titulo="Sin rutas asignadas por el momento"
-          mensaje="Cuando el administrador genere un plan de recolección que incluya tus cargas declaradas, podrás seguir su estado aquí."
+          mensaje="Optimiza tus cargas pendientes con tus vehículos o espera a que se registre una ruta que incluya tus cargas declaradas."
+          accion={
+            <Link
+              href="/usuario/optimizar"
+              className="inline-flex items-center justify-center rounded-lg bg-forest-dark px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest"
+            >
+              Optimizar mis rutas
+            </Link>
+          }
         />
       ) : (
         <section aria-label="Rutas recientes" className="space-y-3">

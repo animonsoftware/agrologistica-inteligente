@@ -127,6 +127,23 @@ export async function proxy(request: NextRequest) {
     return redirigir(usuarioUrl, response);
   }
 
+  // Optimización y costos se movieron al panel del productor. Se conservan las
+  // páginas por compatibilidad, pero no se navegan desde el panel admin.
+  if (esRutaAdmin && perfil.rol === "administrador") {
+    const esRutaOculta =
+      pathname === "/admin/optimizar" ||
+      pathname.startsWith("/admin/optimizar/") ||
+      pathname === "/admin/costos" ||
+      pathname.startsWith("/admin/costos/");
+
+    if (esRutaOculta) {
+      const panelUrl = request.nextUrl.clone();
+      panelUrl.pathname = "/admin/dashboard";
+      panelUrl.search = "";
+      return redirigir(panelUrl, response);
+    }
+  }
+
   if (esRutaUsuario && perfil.rol !== "usuario") {
     const adminUrl = request.nextUrl.clone();
     adminUrl.pathname = "/admin/dashboard";

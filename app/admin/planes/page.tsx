@@ -153,14 +153,6 @@ export default async function PlanesPage() {
       <EncabezadoPagina
         titulo="Historial de planes"
         descripcion="Planes guardados por el optimizador CVRP con su estado de aprobación, algoritmo y Certificado de optimalidad cuando el solver lo demuestra."
-        accion={
-          <a
-            href="/admin/optimizar"
-            className="inline-flex items-center justify-center rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
-          >
-            Nuevo plan
-          </a>
-        }
       />
 
       {error ? (
@@ -206,7 +198,7 @@ export default async function PlanesPage() {
         datos={planes}
         claveFila={(p) => p.id_plan}
         tituloVacio="Sin planes guardados"
-        mensajeVacio="Ejecuta el optimizador CVRP y guarda un borrador para verlo en este historial."
+        mensajeVacio="Cuando se registre un plan del optimizador aparecerá en este historial."
       />
     </div>
   );

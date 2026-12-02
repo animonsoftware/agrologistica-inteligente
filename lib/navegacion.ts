@@ -30,9 +30,7 @@ export const NAVEGACION_ADMIN: ItemNavegacion[] = [
   { href: "/admin/temporadas", etiqueta: "Temporadas", icono: "temporadas" },
   { href: "/admin/vehiculos", etiqueta: "Vehículos", icono: "vehiculos" },
   { href: "/admin/distancias", etiqueta: "Distancias", icono: "distancias" },
-  { href: "/admin/costos", etiqueta: "Costos y tarifas", icono: "costos" },
   { href: "/admin/cargas", etiqueta: "Cargas", icono: "cargas" },
-  { href: "/admin/optimizar", etiqueta: "Optimización CVRP", icono: "optimizar" },
   { href: "/admin/rutas", etiqueta: "Rutas y mapa", icono: "rutas" },
   { href: "/admin/planes", etiqueta: "Historial de planes", icono: "planes" },
   { href: "/admin/reportes", etiqueta: "Reportes", icono: "reportes" },
@@ -42,6 +40,7 @@ export const NAVEGACION_ADMIN: ItemNavegacion[] = [
 export const NAVEGACION_USUARIO: ItemNavegacion[] = [
   { href: "/usuario/dashboard", etiqueta: "Mi panel", icono: "dashboard" },
   { href: "/usuario/cargas", etiqueta: "Mis cargas", icono: "cargas" },
+  { href: "/usuario/optimizar", etiqueta: "Optimizar rutas", icono: "optimizar" },
   { href: "/usuario/vehiculos", etiqueta: "Mis vehículos", icono: "vehiculos" },
   { href: "/usuario/rutas", etiqueta: "Rutas asignadas", icono: "rutas" },
   { href: "/usuario/historial", etiqueta: "Historial", icono: "historial" },

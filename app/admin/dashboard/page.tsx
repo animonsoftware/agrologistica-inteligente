@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { TarjetaEstadistica } from "@/components/ui/TarjetaEstadistica";
@@ -91,14 +90,6 @@ export default async function AdminDashboardPage() {
       <EncabezadoPagina
         titulo="Panel de administración"
         descripcion="Resumen operativo de recolección, flota, cargas pendientes y último plan del optimizador."
-        accion={
-          <Link
-            href="/admin/optimizar"
-            className="rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-white hover:bg-forest-dark"
-          >
-            Ir al optimizador
-          </Link>
-        }
       />
 
       {erroresConsulta.length > 0 ? (
@@ -164,7 +155,7 @@ export default async function AdminDashboardPage() {
         <EstadoVacio
           icono={<Route className="h-6 w-6" />}
           titulo="Sin planes de optimización guardados"
-          mensaje="Ejecuta el optimizador CVRP y guarda un borrador para revisar aquí la explicación técnica, comparación heurística, mapa secuencial y aprobación."
+          mensaje="Cuando un productor cree sus rutas optimizadas o se registre un plan histórico, podrás revisar aquí la explicación técnica, la comparación heurística y el mapa secuencial."
         />
       ) : null}
     </div>

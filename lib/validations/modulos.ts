@@ -243,6 +243,20 @@ export const esquemaRutaProductor = z.object({
     .max(200, "Selecciona como máximo 200 cargas por ruta."),
 });
 
+export const esquemaOptimizacionProductor = z.object({
+  id_temporada: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona una temporada."),
+  id_centro: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona un centro de acopio."),
+  fecha: z
+    .string()
+    .regex(FECHA_ISO, "Fecha de ruta inválida (AAAA-MM-DD)."),
+});
+
 export const esquemaConfiguracionCostos = z.object({
   nombre: z
     .string()
