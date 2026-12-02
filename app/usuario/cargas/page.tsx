@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { AlertaEstado } from "@/components/ui/AlertaEstado";
 import { ModuloCargas, type CargaFila } from "@/components/modulos/ModuloCargas";
+import type { EstadoRuta } from "@/lib/types/dominio";
 import { filtroCargasPropias } from "@/lib/supabase/filtros";
 
 export default async function UsuarioCargasPage() {
@@ -19,7 +20,7 @@ export default async function UsuarioCargasPage() {
     supabase
       .from("carga")
       .select(
-        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, observaciones, productor(nombre), temporada(nombre)"
+        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, observaciones, ruta(estado), productor(nombre), temporada(nombre)"
       )
       .or(filtroCargasPropias(perfil))
       .order("fecha_disponible", { ascending: false }),
@@ -51,6 +52,10 @@ export default async function UsuarioCargasPage() {
         id_temporada: c.id_temporada,
         id_ruta: c.id_ruta ?? null,
         observaciones: c.observaciones ?? null,
+        ruta_estado:
+          (Array.isArray(c.ruta)
+            ? c.ruta[0]?.estado
+            : (c.ruta as { estado: EstadoRuta } | null)?.estado) ?? null,
         productor_nombre:
           (Array.isArray(c.productor) ? c.productor[0]?.nombre : (c.productor as { nombre: string } | null)?.nombre) ?? "—",
         temporada_nombre:

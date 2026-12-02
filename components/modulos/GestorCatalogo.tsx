@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { Eye, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import type { EstadoAccion } from "@/lib/actions/comunidades";
 import { AlertaEstado } from "@/components/ui/AlertaEstado";
@@ -28,7 +28,7 @@ export interface ColumnaModulo<T> {
   clave: string;
   encabezado: string;
   alineacion?: "izquierda" | "derecha" | "centro";
-  renderizar: (item: T) => string | number;
+  renderizar: (item: T) => ReactNode;
 }
 
 interface GestorCatalogoProps<T> {

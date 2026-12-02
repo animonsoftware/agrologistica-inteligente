@@ -1,10 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth";
+import { getCurrentProfile, requireRole } from "@/lib/auth";
 import { esquemaCarga } from "@/lib/validations/modulos";
 import type { EstadoAccion } from "./comunidades";
+
+const esquemaEstadoCarga = z.object({
+  id_carga: z.coerce.number().int().positive("ID de carga inválido."),
+  estado: z.enum(["pendiente", "asignada", "recogida"]),
+});
 
 function mensajeDatos(parsed: ReturnType<typeof esquemaCarga.safeParse>): string {
   if (!parsed.success) {
@@ -267,4 +273,62 @@ export async function eliminarCargaPropia(id: number): Promise<EstadoAccion> {
   revalidatePath("/usuario/cargas");
   revalidatePath("/admin/cargas");
   return { ok: true, mensaje: "Carga pendiente eliminada." };
+}
+
+/**
+ * Cambia el estado de una carga propia ya asignada a una ruta.
+ * La RPC valida propiedad, coherencia con id_ruta y estado de la ruta.
+ */
+export async function cambiarEstadoCarga(
+  idCarga: number,
+  estado: string
+): Promise<EstadoAccion> {
+  const auth = await requireRole("usuario");
+  if (!auth.autorizado) {
+    return {
+      ok: false,
+      mensaje: "No autorizado para cambiar el estado de cargas.",
+    };
+  }
+
+  const parsed = esquemaEstadoCarga.safeParse({ id_carga: idCarga, estado });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      mensaje: parsed.error.issues[0]?.message ?? "Datos inválidos.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(
+    "rpc_actualizar_estado_carga_productor",
+    {
+      p_id_carga: parsed.data.id_carga,
+      p_estado: parsed.data.estado,
+    }
+  );
+
+  if (error) {
+    const mensajeRpc = String(error.message ?? "");
+    const faltaMigracion =
+      error.code === "PGRST202" ||
+      mensajeRpc.includes("rpc_actualizar_estado_carga_productor");
+    return {
+      ok: false,
+      mensaje: faltaMigracion
+        ? "Falta aplicar la migración sql/27_estado_carga_productor.sql en Supabase."
+        : mensajeRpc || "No se pudo actualizar el estado de la carga.",
+    };
+  }
+
+  revalidatePath("/usuario/cargas");
+  revalidatePath("/usuario/rutas");
+  revalidatePath("/usuario/dashboard");
+  revalidatePath("/admin/cargas");
+  revalidatePath("/admin/rutas");
+  revalidatePath("/admin/dashboard");
+  return {
+    ok: true,
+    mensaje: `Carga marcada como ${parsed.data.estado}.`,
+  };
 }

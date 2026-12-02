@@ -1,32 +1,50 @@
 "use client";
 
 import { GestorCatalogo, type ColumnaModulo, type DefinicionCampo, type OpcionCampo } from "@/components/modulos/GestorCatalogo";
+import { SelectorEstadoCarga } from "@/components/modulos/SelectorEstadoCarga";
 import {
   declararCarga,
   editarCargaPropia,
   eliminarCargaPropia,
 } from "@/lib/actions/cargas";
-import type { Carga } from "@/lib/types/dominio";
+import type { Carga, EstadoRuta } from "@/lib/types/dominio";
 
 export type CargaFila = Carga & {
   productor_nombre: string;
   temporada_nombre: string;
   observaciones?: string | null;
+  ruta_estado?: EstadoRuta | null;
 };
 
-const COLUMNAS: ColumnaModulo<CargaFila>[] = [
-  { clave: "productor_nombre", encabezado: "Productor", renderizar: (c) => c.productor_nombre },
-  { clave: "temporada_nombre", encabezado: "Temporada", renderizar: (c) => c.temporada_nombre },
-  {
-    clave: "cantidad_kg",
-    encabezado: "Cantidad (kg)",
-    alineacion: "derecha",
-    renderizar: (c) => Number(c.cantidad_kg).toLocaleString("es-BO"),
-  },
-  { clave: "fecha_disponible", encabezado: "Disponible desde", renderizar: (c) => c.fecha_disponible },
-  { clave: "observaciones", encabezado: "Observaciones", renderizar: (c) => c.observaciones ?? "—" },
-  { clave: "estado", encabezado: "Estado", renderizar: (c) => c.estado },
-];
+function construirColumnas(soloLectura: boolean): ColumnaModulo<CargaFila>[] {
+  return [
+    { clave: "productor_nombre", encabezado: "Productor", renderizar: (c) => c.productor_nombre },
+    { clave: "temporada_nombre", encabezado: "Temporada", renderizar: (c) => c.temporada_nombre },
+    {
+      clave: "cantidad_kg",
+      encabezado: "Cantidad (kg)",
+      alineacion: "derecha",
+      renderizar: (c) => Number(c.cantidad_kg).toLocaleString("es-BO"),
+    },
+    {
+      clave: "estado",
+      encabezado: "Estado",
+      renderizar: (c) =>
+        soloLectura ? (
+          c.estado
+        ) : (
+          <SelectorEstadoCarga
+            idCarga={c.id_carga}
+            estado={c.estado}
+            idRuta={c.id_ruta}
+            rutaEstado={c.ruta_estado ?? null}
+          />
+        ),
+    },
+    { clave: "fecha_disponible", encabezado: "Disponible desde", renderizar: (c) => c.fecha_disponible },
+    { clave: "observaciones", encabezado: "Observaciones", renderizar: (c) => c.observaciones ?? "—" },
+  ];
+}
 
 export function ModuloCargas({
   registros,
@@ -82,11 +100,13 @@ export function ModuloCargas({
     },
   ];
 
+  const columnas = construirColumnas(soloLectura);
+
   return (
     <GestorCatalogo
       tituloEntidad="Cargas"
       registros={registros}
-      columnas={COLUMNAS}
+      columnas={columnas}
       campos={campos}
       obtenerId={(c) => c.id_carga}
       obtenerTitulo={(c) => `Carga #${c.id_carga} — ${c.productor_nombre}`}
