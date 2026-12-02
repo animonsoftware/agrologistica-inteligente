@@ -94,6 +94,8 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
           ) : null}
           {r.puede_gestionar && r.estado !== "completada" ? (
             <BotonCerrarRutaProductor idRuta={r.id_ruta} />
+          ) : r.puede_gestionar && r.estado === "completada" ? (
+            <span className="text-xs font-medium text-emerald-800">Cerrada</span>
           ) : null}
         </div>
       );

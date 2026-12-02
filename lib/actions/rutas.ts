@@ -11,42 +11,9 @@ const esquemaCerrarRuta = z.object({
 });
 
 /**
- * Cierra una ruta llamando al RPC transaccional rpc_cerrar_ruta.
- * Marca la ruta como completada y sus cargas como recogidas.
- */
-export async function cerrarRuta(idRuta: number): Promise<EstadoAccion> {
-  const auth = await requireRole("administrador");
-  if (!auth.autorizado) {
-    return { ok: false, mensaje: "No autorizado para cerrar rutas." };
-  }
-
-  const parsed = esquemaCerrarRuta.safeParse({ id_ruta: idRuta });
-  if (!parsed.success) {
-    return { ok: false, mensaje: "ID de ruta inválido." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("rpc_cerrar_ruta", {
-    p_id_ruta: parsed.data.id_ruta,
-  });
-
-  if (error) {
-    return { ok: false, mensaje: "No se pudo cerrar la ruta: " + error.message };
-  }
-
-  revalidatePath("/admin/rutas");
-  revalidatePath("/admin/cargas");
-  revalidatePath("/admin/vehiculos");
-  revalidatePath("/admin/dashboard");
-  revalidatePath("/usuario/rutas");
-  revalidatePath("/usuario/cargas");
-  revalidatePath("/usuario/dashboard");
-  return { ok: true, mensaje: "Ruta cerrada y cargas marcadas como recogidas." };
-}
-
-/**
  * Cierra una ruta propia del productor mediante rpc_cerrar_ruta_productor.
- * La RPC valida que el vehículo y todas las cargas pertenezcan al usuario.
+ * Solo el rol "usuario" propietario de las cargas de la ruta puede cerrarla;
+ * el administrador tiene acceso de solo lectura.
  */
 export async function cerrarMiRuta(idRuta: number): Promise<EstadoAccion> {
   const auth = await requireRole("usuario");
@@ -72,7 +39,7 @@ export async function cerrarMiRuta(idRuta: number): Promise<EstadoAccion> {
     return {
       ok: false,
       mensaje: faltaMigracion
-        ? "Falta aplicar la migración sql/26_cierre_ruta_productor.sql en Supabase."
+        ? "Falta aplicar la migración sql/32_inversion_cierre_rutas.sql en Supabase."
         : "No se pudo cerrar la ruta: " + mensajeRpc,
     };
   }

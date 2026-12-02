@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { TablaDatos, type ColumnaTabla } from "@/components/ui/TablaDatos";
 import { VisorMapaBase, type NodoMapa, type ParadaRutaMapa, type RutaMapa } from "@/components/mapa/VisorMapaBase";
-import { BotonCerrarRuta } from "@/components/rutas/BotonCerrarRuta";
 import type { Ruta } from "@/lib/types/dominio";
 
 type FilaRuta = Ruta & {
@@ -33,13 +32,6 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
     encabezado: "Paradas",
     alineacion: "centro",
     renderizar: (r) => r.visitas,
-  },
-  {
-    clave: "acciones",
-    encabezado: "Acciones",
-    alineacion: "centro",
-    renderizar: (r) =>
-      r.estado !== "completada" ? <BotonCerrarRuta idRuta={r.id_ruta} /> : "Cerrada",
   },
 ];
 
@@ -176,7 +168,7 @@ export default async function RutasAdminPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Rutas planificadas"
-        descripcion={`Historial de rutas generadas por el solver CVRP. Costo acumulado: Bs ${costoTotal.toLocaleString("es-BO", { minimumFractionDigits: 2 })}`}
+        descripcion={`Supervisión de solo lectura de rutas generadas. Costo acumulado: Bs ${costoTotal.toLocaleString("es-BO", { minimumFractionDigits: 2 })}`}
       />
 
       <VisorMapaBase nodos={nodos} rutas={rutasMapa} />
