@@ -267,7 +267,7 @@ export default async function UsuarioRutasPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Mis rutas"
-        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y descarga el CVRP de tus rutas propias."
+        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y revisa o descarga el CVRP de tus rutas propias."
       />
 
       <AlertaEstado

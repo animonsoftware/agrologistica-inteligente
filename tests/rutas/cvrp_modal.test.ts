@@ -1,8 +1,8 @@
 /**
  * tests/rutas/cvrp_modal.test.ts
  *
- * La vista /usuario/rutas debe ofrecer una vista previa en modal del CVRP
- * (con descarga TXT posterior) en lugar de descargar el archivo de inmediato.
+ * La vista /usuario/rutas debe ofrecer una acción de solo lectura en modal
+ * y una acción independiente para descargar el CVRP en TXT.
  */
 
 import { readFileSync } from "node:fs";
@@ -26,13 +26,17 @@ describe("Vista previa CVRP en /usuario/rutas", () => {
     expect(pagina).not.toContain("/cvrp?formato=txt");
   });
 
-  it("el modal muestra el reporte y ofrece descargar TXT o cerrar", () => {
-    expect(modal).toContain("Ver / Descargar CVRP");
+  it("ofrece acciones separadas para ver y descargar el CVRP", () => {
+    expect(modal).toContain("Ver CVRP");
+    expect(modal).toContain("Descargar TXT");
+    expect(modal).toContain("createPortal");
+  });
+
+  it("el modal muestra el reporte sin forzar la descarga", () => {
     expect(modal).toContain('role="dialog"');
     expect(modal).toContain('aria-modal="true"');
-    expect(modal).toContain("Descargar TXT");
+    expect(modal).toContain("Vista CVRP");
     expect(modal).toContain("Cerrar");
     expect(modal).toContain("Escape");
-    expect(modal).toContain("createPortal");
   });
 });

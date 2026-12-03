@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Download, Eye, X } from "lucide-react";
 
 interface Props {
   idRuta: number;
@@ -66,14 +66,23 @@ export function BotonVerDescargarCvrp({ idRuta }: Props) {
   }, [abierto]);
 
   return (
-    <>
+    <div className="flex w-full flex-col items-stretch gap-1.5">
       <button
         type="button"
         onClick={abrir}
-        className="rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
+        className="inline-flex items-center justify-center gap-1 rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
       >
-        Ver / Descargar CVRP
+        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+        Ver CVRP
       </button>
+      <a
+        href={urlReporte}
+        download={`cvrp-ruta-${idRuta}.txt`}
+        className="inline-flex items-center justify-center gap-1 rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
+      >
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        Descargar TXT
+      </a>
 
       {abierto
         ? createPortal(
@@ -95,17 +104,17 @@ export function BotonVerDescargarCvrp({ idRuta }: Props) {
                       id={`titulo-cvrp-${idRuta}`}
                       className="text-lg font-bold text-forest-dark"
                     >
-                      Reporte CVRP — Ruta #{idRuta}
+                      Vista CVRP — Ruta #{idRuta}
                     </h2>
                     <p className="mt-0.5 text-xs text-forest/70">
-                      Vista previa del documento que se descargará en formato TXT.
+                      Información del reporte CVRP de esta ruta.
                     </p>
                   </div>
                   <button
                     ref={cerrarRef}
                     type="button"
                     onClick={cerrar}
-                    aria-label="Cerrar vista previa"
+                    aria-label="Cerrar vista CVRP"
                     className="rounded-lg border border-forest/20 p-1.5 text-forest-dark hover:bg-forest/5"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
@@ -139,21 +148,12 @@ export function BotonVerDescargarCvrp({ idRuta }: Props) {
                   >
                     Cerrar
                   </button>
-                  <a
-                    href={urlReporte}
-                    download={`cvrp-ruta-${idRuta}.txt`}
-                    className={`rounded-md bg-forest px-3 py-1.5 text-sm font-semibold text-white hover:bg-forest-dark ${
-                      cargando ? "pointer-events-none opacity-50" : ""
-                    }`}
-                  >
-                    Descargar TXT
-                  </a>
                 </footer>
               </div>
             </div>,
             document.body
           )
         : null}
-    </>
+    </div>
   );
 }
