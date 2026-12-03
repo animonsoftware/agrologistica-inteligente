@@ -38,10 +38,14 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
   },
   {
     clave: "costo",
-    encabezado: "Costo (Bs)",
+    encabezado: "Costo total (Bs)",
     alineacion: "derecha",
-    renderizar: (r) =>
-      r.costo_total.toLocaleString("es-BO", { minimumFractionDigits: 2 }),
+    destacada: true,
+    renderizar: (r) => (
+      <span className="inline-flex items-center rounded-md bg-forest px-2.5 py-1 text-sm font-semibold tabular-nums text-cream">
+        {r.costo_total.toLocaleString("es-BO", { minimumFractionDigits: 2 })}
+      </span>
+    ),
   },
   { clave: "estado", encabezado: "Estado", renderizar: (r) => r.estado },
   {
@@ -267,7 +271,7 @@ export default async function UsuarioRutasPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Mis rutas"
-        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y revisa o descarga el CVRP de tus rutas propias."
+        descripcion="Crea tu propia ruta de recolección con tu vehículo y tus cargas pendientes, consulta las rutas que incluyen tus cargas y revisa o descarga el CVRP de tus rutas propias. El costo total en bolivianos es el indicador clave de tu ruta: mientras menor sea, más eficiente resulta tu plan de recolección."
       />
 
       <AlertaEstado

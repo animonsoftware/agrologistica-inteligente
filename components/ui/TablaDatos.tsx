@@ -6,6 +6,7 @@ export interface ColumnaTabla<T> {
   clave: string;
   encabezado: string;
   alineacion?: "izquierda" | "derecha" | "centro";
+  destacada?: boolean;
   renderizar: (fila: T) => ReactNode;
 }
 
@@ -46,12 +47,20 @@ export function TablaDatos<T>({
               {columnas.map((col) => (
                 <div
                   key={col.clave}
-                  className="flex min-w-0 items-start justify-between gap-3"
+                  className={`flex min-w-0 items-start justify-between gap-3 ${
+                    col.destacada
+                      ? "rounded-lg bg-leaf/10 px-2 py-1.5"
+                      : ""
+                  }`}
                 >
                   <dt className="min-w-0 text-xs font-medium text-forest/65">
                     {col.encabezado}
                   </dt>
-                  <dd className="min-w-0 break-words text-right font-medium text-forest-dark">
+                  <dd
+                    className={`min-w-0 break-words text-right font-medium text-forest-dark ${
+                      col.destacada ? "text-base font-semibold" : ""
+                    }`}
+                  >
                     {col.renderizar(fila)}
                   </dd>
                 </div>
@@ -75,7 +84,7 @@ export function TablaDatos<T>({
                       : col.alineacion === "centro"
                         ? "text-center"
                         : "text-left"
-                  }`}
+                  } ${col.destacada ? "bg-leaf/10 text-forest-dark" : ""}`}
                 >
                   {col.encabezado}
                 </th>
@@ -94,7 +103,7 @@ export function TablaDatos<T>({
                         : col.alineacion === "centro"
                           ? "text-center"
                           : "text-left"
-                    }`}
+                    } ${col.destacada ? "bg-leaf/5" : ""}`}
                   >
                     {col.renderizar(fila)}
                   </td>
