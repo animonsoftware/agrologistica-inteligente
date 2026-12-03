@@ -43,6 +43,7 @@ export const NAVEGACION_USUARIO: ItemNavegacion[] = [
   { href: "/usuario/optimizar", etiqueta: "Optimizar rutas", icono: "optimizar" },
   { href: "/usuario/vehiculos", etiqueta: "Mis vehículos", icono: "vehiculos" },
   { href: "/usuario/rutas", etiqueta: "Rutas asignadas", icono: "rutas" },
+  { href: "/usuario/distancias", etiqueta: "Distancias", icono: "distancias" },
   { href: "/usuario/historial", etiqueta: "Historial", icono: "historial" },
   { href: "/usuario/perfil", etiqueta: "Mi perfil", icono: "perfil" },
 ];
