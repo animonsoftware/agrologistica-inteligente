@@ -185,6 +185,42 @@ export async function guardarMiDistanciaCentro(
     };
   }
 
+  const direcciones = parsed.data.bidireccional
+    ? [
+        { id_origen: idComunidadCentro, id_destino: idComunidadProductor },
+        { id_origen: idComunidadProductor, id_destino: idComunidadCentro },
+      ]
+    : [{ id_origen: idComunidadCentro, id_destino: idComunidadProductor }];
+
+  const filtroDirecciones = direcciones
+    .map((d) => `and(id_origen.eq.${d.id_origen},id_destino.eq.${d.id_destino})`)
+    .join(",");
+
+  const { data: existentes, error: errExistentes } = await supabase
+    .from("distancia")
+    .select("id_origen, id_destino, fuente")
+    .or(filtroDirecciones);
+
+  if (errExistentes) {
+    return {
+      ok: false,
+      mensaje: "No se pudieron verificar las distancias existentes. Intenta nuevamente.",
+    };
+  }
+
+  const noManual = (existentes ?? []).find(
+    (d) => (d.fuente ?? "manual") !== "manual"
+  );
+  if (noManual) {
+    return {
+      ok: false,
+      mensaje:
+        `Esa distancia ya fue registrada con fuente "${noManual.fuente}" ` +
+        "(por ejemplo, por el administrador). Solo puedes modificar distancias manuales; " +
+        "solicita una nueva sincronización si necesitas actualizarla.",
+    };
+  }
+
   const ahora = new Date().toISOString();
   const filas = [
     {
@@ -267,7 +303,7 @@ export async function editarMiDistancia(
       .maybeSingle(),
     supabase
       .from("distancia")
-      .select("id_distancia, id_origen, id_destino")
+      .select("id_distancia, id_origen, id_destino, fuente")
       .eq("id_distancia", parsed.data.id_distancia)
       .maybeSingle(),
   ]);
@@ -281,6 +317,15 @@ export async function editarMiDistancia(
     return {
       ok: false,
       mensaje: "Solo puedes editar distancias vinculadas a tu propia comunidad.",
+    };
+  }
+
+  if ((actual.fuente ?? "manual") !== "manual") {
+    return {
+      ok: false,
+      mensaje:
+        `Solo puedes editar distancias de fuente manual. Esta fue registrada con fuente "${actual.fuente}" ` +
+        "por el administrador; solicita una nueva sincronización si necesitas cambiarla.",
     };
   }
 

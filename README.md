@@ -19,7 +19,7 @@ Sistema web para la planificación de rutas de recolección de almendra amazóni
 
 - **Node.js** ≥ 22
 - **npm** ≥ 10
-- Proyecto Supabase con las migraciones `sql/01` a `sql/31` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
+- Proyecto Supabase con las migraciones `sql/01` a `sql/35` ejecutadas en orden (`13`/`14` solo en un entorno DEMO separado)
 
 ## Instalación
 
@@ -92,8 +92,12 @@ Ejecutar manualmente en el SQL Editor de Supabase, en este orden:
 29. `sql/29_cierre_ruta_cargas_propias.sql` — cierre de rutas compuestas exclusivamente por cargas del productor.
 30. `sql/30_recogida_sin_ruta.sql` — recogida de cargas propias sin ruta asignada (alterna `pendiente` ↔ `recogida`).
 31. `sql/31_solo_productor_planifica.sql` — revoca la planificación administrativa: el productor crea sus rutas y el administrador queda en solo lectura.
+32. `sql/32_inversion_cierre_rutas.sql` — el cierre de rutas corresponde al productor; el administrador queda sin cierre por RPC y se refuerza `rpc_cerrar_ruta_productor`.
+33. `sql/33_distancias_productor_rls.sql` — el productor consulta, registra y edita distancias vinculadas a su comunidad.
+34. `sql/34_cierre_rutas_mixtas_y_rls_distancias.sql` — completa automáticamente las rutas mixtas cuando todas sus cargas están recogidas y endurece el RLS de `distancia` (el otro extremo debe ser la comunidad de un centro de acopio activo).
+35. `sql/35_proteger_fuente_distancia.sql` — impide que un productor sobrescriba distancias con fuente `csv` u `openrouteservice`; solo el administrador puede sincronizar esas fuentes.
 
-> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Las migraciones `21` a `31` habilitan la autonomía de rutas y cargas del productor; en particular, la `30` es obligatoria para marcar como recogida una carga sin ruta y la `31` desactiva la planificación/aprobación administrativa. Hasta aplicar cada migración, las columnas, RPC y políticas correspondientes no existen.
+> Las migraciones `13` y `14` no se ejecutan en producción. La `17` debe aplicarse antes de usar `/admin/administracion`; la `19` antes de `/usuario/perfil` y `/usuario/vehiculos`; la `20` antes de operar `/admin/productores`, `/admin/cargas` y `/admin/vehiculos` con el modelo de autonomía. Las migraciones `21` a `34` habilitan la autonomía de rutas y cargas del productor; en particular, la `30` es obligatoria para marcar como recogida una carga sin ruta, la `31` desactiva la planificación/aprobación administrativa, la `33` habilita la gestión de distancias por el productor, la `34` cierra rutas mixtas y restringe la escritura de distancias a comunidades de centros activos, y la `35` protege las distancias automáticas (`csv`/`openrouteservice`) de ser sobrescritas por productores. Hasta aplicar cada migración, las columnas, RPC y políticas correspondientes no existen.
 
 ## Promoción manual a administrador
 

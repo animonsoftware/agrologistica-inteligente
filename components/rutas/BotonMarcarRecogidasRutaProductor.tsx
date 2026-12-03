@@ -18,7 +18,7 @@ export function BotonMarcarRecogidasRutaProductor({
 
   async function manejarMarcado() {
     const confirmado = window.confirm(
-      `¿Marcar ${cantidadPendiente} carga(s) de la ruta #${idRuta} como recogida(s)? La ruta seguirá abierta.`
+      `¿Marcar ${cantidadPendiente} carga(s) de la ruta #${idRuta} como recogida(s)? Si con esto todas las cargas de la ruta quedan recogidas, la ruta se completará automáticamente.`
     );
     if (!confirmado) return;
 

@@ -53,6 +53,7 @@ const mockRequireRole = vi.fn();
 const mockUpsert = vi.fn();
 const mockProductorSingle = vi.fn();
 const mockCentroSingle = vi.fn();
+const mockExistentes = vi.fn();
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
@@ -81,7 +82,15 @@ vi.mock("@/lib/supabase/server", () => ({
       }
       if (tabla === "distancia") {
         return {
+          select: () => ({
+            or: () => mockExistentes(),
+            eq: () => ({
+              eq: () => mockExistentes(),
+              maybeSingle: () => mockExistentes(),
+            }),
+          }),
           upsert: (filas: unknown, opts: unknown) => mockUpsert(filas, opts),
+          update: () => ({ eq: () => ({ error: null }) }),
         };
       }
       return {};
@@ -107,6 +116,7 @@ describe("Flujo guardarMiDistanciaCentro -> habilita conectividad 1 ↔ 4", () =
       data: { id_centro: 1, nombre: "Centro 1", id_comunidad: 1, activo: true },
       error: null,
     });
+    mockExistentes.mockResolvedValue({ data: [], error: null });
     mockUpsert.mockResolvedValue({ error: null });
 
     const { guardarMiDistanciaCentro } = await import("@/lib/actions/distancias");

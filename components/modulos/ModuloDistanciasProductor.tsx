@@ -310,14 +310,23 @@ export function ModuloDistanciasProductor({
                           : "—"}
                       </td>
                       <td className="px-3 py-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setEditandoId(d.id_distancia)}
-                          className="inline-flex items-center gap-1 rounded border border-forest/20 bg-white px-2 py-1 text-[11px] font-medium text-forest-dark hover:bg-forest/5"
-                        >
-                          <Pencil className="h-3 w-3" aria-hidden="true" />
-                          Editar
-                        </button>
+                        {d.fuente === "manual" ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditandoId(d.id_distancia)}
+                            className="inline-flex items-center gap-1 rounded border border-forest/20 bg-white px-2 py-1 text-[11px] font-medium text-forest-dark hover:bg-forest/5"
+                          >
+                            <Pencil className="h-3 w-3" aria-hidden="true" />
+                            Editar
+                          </button>
+                        ) : (
+                          <span
+                            className="text-[11px] text-forest/60"
+                            title="Las distancias sincronizadas por el administrador no se editan desde aquí."
+                          >
+                            Solo lectura
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
