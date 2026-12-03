@@ -13,6 +13,7 @@ import {
 } from "@/components/rutas/FormularioRutaProductor";
 import { BotonCerrarRutaProductor } from "@/components/rutas/BotonCerrarRutaProductor";
 import { BotonMarcarRecogidasRutaProductor } from "@/components/rutas/BotonMarcarRecogidasRutaProductor";
+import { BotonVerDescargarCvrp } from "@/components/rutas/BotonVerDescargarCvrp";
 import type { Ruta } from "@/lib/types/dominio";
 import { filtroCargasPropias } from "@/lib/supabase/filtros";
 
@@ -79,12 +80,7 @@ const COLUMNAS: ColumnaTabla<FilaRuta>[] = [
       return (
         <div className="flex flex-col items-center gap-1.5">
           {r.puede_gestionar ? (
-            <a
-              href={`/api/mis-rutas/${r.id_ruta}/cvrp?formato=txt`}
-              className="rounded-md border border-forest/25 bg-white px-2.5 py-1 text-xs font-medium text-forest-dark hover:bg-forest/5"
-            >
-              Descargar CVRP
-            </a>
+            <BotonVerDescargarCvrp idRuta={r.id_ruta} />
           ) : null}
           {puedeMarcar ? (
             <BotonMarcarRecogidasRutaProductor

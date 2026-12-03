@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import {
   generarCvrpJson,
   generarCvrpTxt,
+  type CvrpNodo,
   type CvrpRuta,
+  type CvrpTramo,
 } from "@/lib/optimizer/cvrp";
 
 const esquemaParams = z.object({
@@ -19,6 +21,7 @@ const esquemaQuery = z.object({
 interface VehiculoCvrp {
   placa: string | null;
   capacidad_kg: number | string | null;
+  costo_por_km: number | string | null;
   owner_id: string | null;
 }
 
@@ -28,6 +31,7 @@ interface ComunidadCvrp {
 
 interface CentroCvrp {
   nombre: string | null;
+  id_comunidad: number | string | null;
   comunidad: ComunidadCvrp | ComunidadCvrp[] | null;
 }
 
@@ -35,6 +39,18 @@ interface VisitaCvrp {
   id_comunidad: number | string;
   orden: number | string;
   comunidad: ComunidadCvrp | ComunidadCvrp[] | null;
+}
+
+interface ProductorCvrp {
+  id_comunidad: number | string | null;
+}
+
+interface CargaCvrp {
+  id_carga: number | string;
+  cantidad_kg: number | string;
+  fecha_disponible: string;
+  estado: string;
+  productor: ProductorCvrp | ProductorCvrp[] | null;
 }
 
 function uno<T>(valor: T | T[] | null | undefined): T | null {
@@ -88,7 +104,7 @@ export async function GET(
   const { data: ruta, error: errorRuta } = await supabase
     .from("ruta")
     .select(
-      "id_ruta, fecha, distancia_total_km, costo_total, estado, id_vehiculo, id_centro, vehiculo(placa, capacidad_kg, owner_id), centro_acopio(nombre, comunidad:id_comunidad(nombre))"
+      "id_ruta, fecha, distancia_total_km, costo_total, estado, id_vehiculo, id_centro, vehiculo(placa, capacidad_kg, owner_id, costo_por_km), centro_acopio(nombre, id_comunidad, comunidad:id_comunidad(nombre))"
     )
     .eq("id_ruta", parsedParams.data.id)
     .maybeSingle();
@@ -132,7 +148,9 @@ export async function GET(
       .order("orden"),
     supabase
       .from("carga")
-      .select("id_carga, cantidad_kg, fecha_disponible, estado")
+      .select(
+        "id_carga, cantidad_kg, fecha_disponible, estado, productor:id_productor(id_comunidad)"
+      )
       .eq("id_ruta", parsedParams.data.id)
       .order("id_carga"),
   ]);
@@ -147,6 +165,97 @@ export async function GET(
   const vehiculo = uno(ruta.vehiculo as VehiculoCvrp | VehiculoCvrp[] | null);
   const centro = uno(ruta.centro_acopio as CentroCvrp | CentroCvrp[] | null);
 
+  const visitas = (visitasRes.data ?? []).map((visita) => {
+    const fila = visita as VisitaCvrp;
+    return {
+      id_comunidad: numeroSeguro(fila.id_comunidad),
+      comunidad: nombreComunidad(fila.comunidad),
+      orden: numeroSeguro(fila.orden),
+    };
+  });
+
+  const cargas = (cargasRes.data ?? []).map((carga) => ({
+    id_carga: numeroSeguro(carga.id_carga),
+    cantidad_kg: numeroSeguro(carga.cantidad_kg),
+    fecha_disponible: String(carga.fecha_disponible),
+    estado: String(carga.estado),
+  }));
+
+  const idDeposito = numeroSeguro(centro?.id_comunidad);
+  const secuencia: number[] = [];
+  if (idDeposito > 0) secuencia.push(idDeposito);
+  for (const visita of visitas) {
+    if (visita.id_comunidad > 0) secuencia.push(visita.id_comunidad);
+  }
+  if (idDeposito > 0) secuencia.push(idDeposito);
+
+  const idsNodos = Array.from(new Set(secuencia));
+  const mapaDistancias = new Map<string, number>();
+
+  if (idsNodos.length > 1) {
+    const { data: distanciasData } = await supabase
+      .from("distancia")
+      .select("id_origen, id_destino, distancia_km")
+      .in("id_origen", idsNodos)
+      .in("id_destino", idsNodos);
+
+    for (const distancia of distanciasData ?? []) {
+      mapaDistancias.set(
+        `${distancia.id_origen}-${distancia.id_destino}`,
+        numeroSeguro(distancia.distancia_km)
+      );
+    }
+  }
+
+  const demandaPorComunidad = new Map<number, number>();
+  for (const carga of cargasRes.data ?? []) {
+    const fila = carga as CargaCvrp;
+    const productor = uno(fila.productor);
+    const idComunidad = numeroSeguro(productor?.id_comunidad);
+    if (idComunidad > 0) {
+      demandaPorComunidad.set(
+        idComunidad,
+        (demandaPorComunidad.get(idComunidad) ?? 0) +
+          numeroSeguro(fila.cantidad_kg)
+      );
+    }
+  }
+
+  const nodos: CvrpNodo[] = [];
+  if (idDeposito > 0) {
+    nodos.push({
+      id_comunidad: idDeposito,
+      nombre: nombreComunidad(centro?.comunidad),
+      orden: 0,
+      demanda_kg: 0,
+    });
+  }
+  for (const visita of visitas) {
+    nodos.push({
+      id_comunidad: visita.id_comunidad,
+      nombre: visita.comunidad,
+      orden: visita.orden,
+      demanda_kg: demandaPorComunidad.get(visita.id_comunidad) ?? 0,
+    });
+  }
+
+  const nombrePorId = new Map<number, string>(
+    nodos.map((nodo) => [nodo.id_comunidad, nodo.nombre] as const)
+  );
+  const tramos: CvrpTramo[] = [];
+  for (let i = 0; i < secuencia.length - 1; i += 1) {
+    const desde = secuencia[i];
+    const hasta = secuencia[i + 1];
+    if (desde === hasta) continue;
+    tramos.push({
+      desde_id: desde,
+      desde: nombrePorId.get(desde) ?? "—",
+      hasta_id: hasta,
+      hasta: nombrePorId.get(hasta) ?? "—",
+      distancia_km: mapaDistancias.get(`${desde}-${hasta}`) ?? 0,
+    });
+  }
+
   const cvrp: CvrpRuta = {
     id_ruta: numeroSeguro(ruta.id_ruta),
     fecha: String(ruta.fecha),
@@ -156,25 +265,17 @@ export async function GET(
     vehiculo: {
       placa: String(vehiculo?.placa ?? "—"),
       capacidad_kg: numeroSeguro(vehiculo?.capacidad_kg),
+      costo_por_km: numeroSeguro(vehiculo?.costo_por_km),
     },
     centro: {
       nombre: String(centro?.nombre ?? "—"),
       comunidad: nombreComunidad(centro?.comunidad),
+      id_comunidad: idDeposito,
     },
-    visitas: (visitasRes.data ?? []).map((visita) => {
-      const fila = visita as VisitaCvrp;
-      return {
-        id_comunidad: numeroSeguro(fila.id_comunidad),
-        comunidad: nombreComunidad(fila.comunidad),
-        orden: numeroSeguro(fila.orden),
-      };
-    }),
-    cargas: (cargasRes.data ?? []).map((carga) => ({
-      id_carga: numeroSeguro(carga.id_carga),
-      cantidad_kg: numeroSeguro(carga.cantidad_kg),
-      fecha_disponible: String(carga.fecha_disponible),
-      estado: String(carga.estado),
-    })),
+    visitas,
+    cargas,
+    nodos,
+    tramos,
   };
 
   if (parsedQuery.data.formato === "json") {

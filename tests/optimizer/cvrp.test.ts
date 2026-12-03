@@ -38,6 +38,34 @@ const RUTA: CvrpRuta = {
       estado: "asignada",
     },
   ],
+  nodos: [
+    { id_comunidad: 1, nombre: "Comunidad Centro", orden: 0, demanda_kg: 0 },
+    { id_comunidad: 2, nombre: "Comunidad Norte", orden: 1, demanda_kg: 100 },
+    { id_comunidad: 3, nombre: "Comunidad Sur", orden: 2, demanda_kg: 200 },
+  ],
+  tramos: [
+    {
+      desde_id: 1,
+      desde: "Comunidad Centro",
+      hasta_id: 2,
+      hasta: "Comunidad Norte",
+      distancia_km: 6.2,
+    },
+    {
+      desde_id: 2,
+      desde: "Comunidad Norte",
+      hasta_id: 3,
+      hasta: "Comunidad Sur",
+      distancia_km: 3.3,
+    },
+    {
+      desde_id: 3,
+      desde: "Comunidad Sur",
+      hasta_id: 1,
+      hasta: "Comunidad Centro",
+      distancia_km: 3,
+    },
+  ],
 };
 
 describe("CVRP de ruta del productor", () => {
@@ -62,6 +90,23 @@ describe("CVRP de ruta del productor", () => {
     expect(texto).toContain("Total kg: 300,00");
     expect(texto).toContain("Bs 123,45");
     expect(texto).toContain("no certifica optimalidad");
+  });
+
+  it("incluye la formulación matemática CVRP con datos reales de la ruta", () => {
+    const texto = generarCvrpTxt(RUTA);
+
+    expect(texto).toContain(
+      "4. FORMULACIÓN MATEMÁTICA (PROGRAMACIÓN LINEAL ENTERA MIXTA - CVRP)"
+    );
+    expect(texto).toContain("N = {0, 1, 2}");
+    expect(texto).toContain("Q    = capacidad del vehículo ABC-123 = 1.000,00 kg");
+    expect(texto).toContain("Demanda total Σ q_i = 300,00 kg");
+    expect(texto).toContain("0 → 1");
+    expect(texto).toContain("1 → 2");
+    expect(texto).toContain("2 → 0");
+    expect(texto).toContain("min Z = Σ_i Σ_j c_ij · x_ij");
+    expect(texto).toContain("300,00 kg ≤ 1.000,00 kg  ✓");
+    expect(texto).toContain("u_i - u_j + Q · x_ij ≤ Q - q_j");
   });
 
   it("genera un JSON válido con resumen y nota de optimalidad", () => {
