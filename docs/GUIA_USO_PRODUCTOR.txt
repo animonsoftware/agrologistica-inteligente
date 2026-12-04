@@ -1,0 +1,327 @@
+========================================================================
+AGROLOGÍSTICA INTELIGENTE
+GUÍA DE REGISTRO Y USO PARA EL PRODUCTOR
+========================================================================
+Esta guía explica, paso a paso, cómo un productor nuevo crea su cuenta y
+cómo usa el sistema para declarar cargas, registrar su vehículo y planificar
+sus rutas de recolección de almendra.
+
+Todo el sistema está en español y el productor es el dueño de sus cargas:
+él mismo planifica sus rutas. El administrador solo supervisa la información.
+
+CONTENIDO
+  1. Antes de empezar
+  2. Crear la cuenta (primer registro)
+  3. Confirmar el correo e iniciar sesión
+  4. Completar el perfil de productor
+  5. Revisar la temporada activa
+  6. Registrar un vehículo
+  7. Declarar las cargas
+  8. Registrar las distancias
+  9. Optimizar y crear las rutas
+ 10. Revisar las rutas asignadas y el costo
+ 11. Crear una ruta manual (opcional)
+ 12. Marcar cargas como recogidas y cerrar la ruta
+ 13. Consultar el historial
+ 14. Recuperar la contraseña
+ 15. Preguntas frecuentes y soporte
+
+
+------------------------------------------------------------------------
+1. ANTES DE EMPEZAR
+------------------------------------------------------------------------
+Necesitas:
+  - Un correo electrónico válido (será tu usuario de acceso).
+  - Tu cédula de identidad (CI).
+  - Saber a qué comunidad perteneces.
+  - Los datos de tu vehículo: placa o característica, capacidad en kg,
+    tipo, combustible, consumo (L/100 km) y tarifas de costo.
+  - Al menos una carga de almendra que quieras transportar.
+
+Recomendación: ten a mano el peso de tus cargas (kg) y la fecha en que
+estarán disponibles, porque los usarás al declararlas.
+
+Nota: las cuentas nuevas siempre se crean con rol "usuario" (productor).
+El rol de administrador no se asigna desde el registro; lo gestiona el
+responsable del sistema directamente en la base de datos.
+
+
+------------------------------------------------------------------------
+2. CREAR LA CUENTA (PRIMER REGISTRO)
+------------------------------------------------------------------------
+  1. Abre el sistema en el navegador. Se mostrará la pantalla de acceso.
+  2. En la pantalla de acceso, selecciona el modo "Productor".
+  3. Haz clic en "Crear cuenta de productor".
+  4. Completa el formulario:
+       - Nombre completo
+       - Correo electrónico
+       - Contraseña
+       - Confirmar contraseña
+  5. Haz clic en el botón para crear la cuenta.
+
+Al registrarte, el sistema:
+  - Crea tu cuenta de acceso con rol "usuario".
+  - Genera automáticamente un registro de productor vacío vinculado a tu
+    cuenta. Por eso, después solo deberás completar tu CI y tu comunidad.
+
+
+------------------------------------------------------------------------
+3. CONFIRMAR EL CORREO E INICIAR SESIÓN
+------------------------------------------------------------------------
+  1. Revisa tu bandeja de entrada. Recibirás un correo de confirmación de
+     la cuenta (revisa también la carpeta de spam).
+  2. Abre el enlace de confirmación del correo.
+  3. Vuelve a la pantalla de acceso, elige el modo "Productor", ingresa tu
+     correo y contraseña, y haz clic en ingresar.
+  4. El sistema te llevará a tu panel principal ("Mi panel").
+
+Si el sistema no exige confirmación por correo, después del registro
+ingresarás directamente al panel.
+
+
+------------------------------------------------------------------------
+4. COMPLETAR EL PERFIL DE PRODUCTOR
+------------------------------------------------------------------------
+Antes de declarar cargas debes completar tu perfil.
+
+  1. En el menú lateral entra a "Mi perfil".
+  2. En el formulario "Completar datos de productor" llena:
+       - CI (Cédula de identidad) *: entre 5 y 15 caracteres.
+       - Nombre completo *.
+       - Teléfono (opcional): solo números.
+       - Comunidad *: selecciona la comunidad a la que perteneces.
+  3. Haz clic en "Guardar datos".
+  4. Verifica que aparezca el mensaje "Datos guardados".
+
+Importante: sin CI y comunidad no podrás declarar cargas ni optimizar
+rutas. El nombre y el teléfono puedes actualizarlos cuando lo necesites.
+
+Si ves el aviso "Cuenta sin productor asignado", cierra sesión y vuelve a
+entrar para que el sistema lo genere; si persiste, contacta al administrador.
+
+
+------------------------------------------------------------------------
+5. REVISAR LA TEMPORADA ACTIVA
+------------------------------------------------------------------------
+En "Mi perfil" también se muestra la "Temporada activa".
+
+  - La temporada define el periodo de zafra (fecha de inicio y fin).
+  - Las cargas y la optimización siempre se asocian a una temporada.
+  - Si no aparece una temporada activa, no podrás declarar cargas. En ese
+    caso, solicita al administrador que habilite una temporada.
+
+
+------------------------------------------------------------------------
+6. REGISTRAR UN VEHÍCULO
+------------------------------------------------------------------------
+Para que el sistema pueda asignar y costear tus cargas, necesitas al menos
+un vehículo registrado y en estado "Disponible".
+
+  1. En el menú entra a "Mis vehículos".
+  2. Haz clic en el botón para agregar un vehículo.
+  3. Completa los campos:
+       - Característica o placa *: por ejemplo "4582-BND" o
+         "camioneta blanca".
+       - Capacidad (kg) *: peso máximo que puede transportar.
+       - Tipo de vehículo *: camión, camioneta, volquete, motocicleta u
+         otro.
+       - Tipo de combustible *: diésel, gasolina, GNV o eléctrico.
+       - Consumo (L/100 km) *.
+       - Estado operativo *: elige "Disponible" para que pueda usarse.
+       - Precio del combustible (Bs/L) *.
+       - Mantenimiento (Bs/km) *.
+       - Pago del chofer (Bs/viaje) *.
+       - Pago por ayudante (Bs/viaje) *.
+       - Cantidad de ayudantes * (de 0 a 10).
+  4. Guarda el vehículo.
+
+Consejos:
+  - Usa "Mantenimiento" o "En ruta" cuando el vehículo no esté libre.
+  - Solo los vehículos "Disponibles" y activos entran en la optimización.
+  - Las tarifas que registres son las que el sistema usará para calcular
+    el costo de tus rutas.
+
+
+------------------------------------------------------------------------
+7. DECLARAR LAS CARGAS
+------------------------------------------------------------------------
+Una carga es la cantidad de almendra que necesitas transportar.
+
+  1. En el menú entra a "Mis cargas".
+  2. Haz clic en el botón para declarar una nueva carga.
+  3. Completa:
+       - Productor: se completa automáticamente con tu cuenta.
+       - Temporada *: selecciona la temporada activa.
+       - Cantidad (kg) *: peso de la carga (mayor que 0).
+       - Fecha disponible *: desde cuándo puede recogerse.
+       - Observaciones (opcional).
+  4. Guarda la carga.
+
+La carga queda en estado "Pendiente" hasta que se le asigne una ruta.
+Puedes editar o eliminar una carga mientras siga "Pendiente".
+
+
+------------------------------------------------------------------------
+8. REGISTRAR LAS DISTANCIAS
+------------------------------------------------------------------------
+La optimización necesita saber cuántos kilómetros hay entre tu comunidad y
+el centro de acopio.
+
+  1. En el menú entra a "Distancias".
+  2. Registra la distancia entre el centro de acopio y tu comunidad.
+     El sistema calcula el recorrido de ida y vuelta.
+  3. Guarda el dato.
+
+Notas:
+  - Si tu comunidad es la misma sede del centro de acopio, la distancia
+    es 0 km y no requiere registro.
+  - Si falta la distancia entre el centro de acopio y tu comunidad, la
+    optimización te pedirá registrarla antes de continuar.
+  - Estas distancias son viales (registradas manualmente), no una simple
+    distancia en línea recta.
+
+
+------------------------------------------------------------------------
+9. OPTIMIZAR Y CREAR LAS RUTAS
+------------------------------------------------------------------------
+Este es el paso central: el sistema reparte tus cargas pendientes entre tus
+vehículos disponibles buscando una asignación de bajo costo.
+
+Requisitos para poder optimizar:
+  - Perfil con CI y comunidad completos.
+  - Al menos un vehículo "Disponible".
+  - Al menos una carga "Pendiente" de la temporada elegida.
+  - Distancia registrada entre tu comunidad y el centro de acopio.
+  - Una temporada activa y un centro de acopio activo.
+
+Pasos:
+  1. En el menú entra a "Optimizar rutas".
+  2. Selecciona la "Temporada".
+  3. Selecciona el "Centro de acopio".
+  4. Elige la "Fecha de recolección" (debe estar dentro de la temporada).
+  5. Revisa el resumen: cargas elegibles, total a recoger (kg), capacidad
+     de tu flota y número de vehículos disponibles.
+  6. Haz clic en "Optimizar y crear rutas".
+  7. El sistema crea las rutas y asigna las cargas. Verás un resumen con:
+       - Rutas creadas
+       - Total asignado (kg)
+       - Distancia total (km)
+       - Costo total (Bs)
+     y una tabla por ruta con vehículo, cargas, kg, km y costo.
+
+Si las cargas no caben en tu flota, el sistema mostrará un aviso y las
+cargas que no pudieron asignarse. En ese caso:
+  - Registra un vehículo con mayor capacidad, o
+  - Divide las cargas, o
+  - Ajusta las fechas.
+
+Importante: los vehículos que ya tienen una ruta en la fecha elegida se
+excluyen automáticamente de la optimización.
+
+
+------------------------------------------------------------------------
+10. REVISAR LAS RUTAS ASIGNADAS Y EL COSTO
+------------------------------------------------------------------------
+  1. En el menú entra a "Rutas asignadas".
+  2. Verás una tabla con:
+       - Fecha
+       - Vehículo
+       - Centro de acopio
+       - Distancia (km)
+       - Costo total (Bs): aparece resaltado, porque es el resultado clave
+         del sistema.
+       - Estado
+       - Mis cargas (recogidas / total, y cuántas faltan por recoger)
+       - Acciones
+  3. El costo total de cada ruta resume el resultado de la optimización:
+     cuanto menor sea, más eficiente resulta tu plan de recolección.
+
+Desde esta pantalla también puedes ver o descargar el informe CVRP de tus
+rutas propias.
+
+
+------------------------------------------------------------------------
+11. CREAR UNA RUTA MANUAL (OPCIONAL)
+------------------------------------------------------------------------
+Si prefieres armar la ruta tú mismo, en "Rutas asignadas" encontrarás el
+formulario "Crear ruta manual".
+
+  1. Selecciona el "Vehículo".
+  2. Selecciona el "Centro de acopio".
+  3. Elige la "Fecha".
+  4. Marca las cargas pendientes a recoger.
+  5. Revisa el total seleccionado frente a la capacidad del vehículo.
+  6. Haz clic en "Crear ruta".
+
+El recorrido se calcula de ida y vuelta desde el centro de acopio a tu
+comunidad. No podrás crear la ruta si la suma de cargas supera la capacidad
+del vehículo o si no seleccionas al menos una carga.
+
+
+------------------------------------------------------------------------
+12. MARCAR CARGAS COMO RECOGIDAS Y CERRAR LA RUTA
+------------------------------------------------------------------------
+En "Rutas asignadas", columna "Acciones":
+
+  - "Marcar recogidas": confirma que tus cargas de esa ruta ya fueron
+    recolectadas.
+  - "Cerrar ruta": completa una ruta cuando todas sus cargas son tuyas,
+    aunque el vehículo no sea de tu propiedad.
+  - En rutas compartidas, la ruta se completa automáticamente cuando todos
+    los productores marcaron sus cargas como recogidas.
+
+Cuando la ruta ya está completada, verás la etiqueta "Cerrada".
+
+
+------------------------------------------------------------------------
+13. CONSULTAR EL HISTORIAL
+------------------------------------------------------------------------
+En el menú entra a "Historial" para revisar tus registros anteriores
+(cargas y rutas). Solo se muestran los datos de tu propia cuenta.
+
+
+------------------------------------------------------------------------
+14. RECUPERAR LA CONTRASEÑA
+------------------------------------------------------------------------
+Si olvidaste tu contraseña:
+  1. En la pantalla de acceso haz clic en "Recuperar contraseña".
+  2. Escribe tu correo electrónico y envía la solicitud.
+  3. Revisa tu correo y abre el enlace de restablecimiento.
+  4. En la pantalla "Restablecer contraseña", escribe y confirma la nueva
+     contraseña.
+  5. Vuelve a iniciar sesión con la nueva contraseña.
+
+
+------------------------------------------------------------------------
+15. PREGUNTAS FRECUENTES Y SOPORTE
+------------------------------------------------------------------------
+¿Por qué no puedo declarar cargas?
+  - Falta completar tu CI o tu comunidad en "Mi perfil".
+  - No hay una temporada activa.
+  - Tu productor está inactivo; contacta al administrador.
+
+¿Por qué no aparece la opción de optimizar?
+  - No tienes vehículos disponibles, cargas pendientes, centro de acopio
+    activo o distancia registrada.
+
+¿Por qué el costo de mi ruta cambió?
+  - Depende de la distancia vial, del consumo y precio del combustible, del
+    mantenimiento y de los pagos de chofer y ayudantes que registraste en
+    "Mis vehículos".
+
+¿El sistema garantiza la ruta más barata posible?
+  - La optimización busca una asignación de bajo costo entre tus vehículos.
+    El resultado muestra el costo calculado; no se debe interpretar como
+    una garantía de optimalidad global.
+
+¿Necesito ayuda?
+  - Usa el botón de soporte por WhatsApp que aparece en el sistema para
+    contactar al administrador.
+
+Cierre de sesión:
+  - Usa la opción de salir en el menú para cerrar tu sesión de forma segura,
+    sobre todo si usas un dispositivo compartido.
+
+========================================================================
+Fin de la guía.
+========================================================================
