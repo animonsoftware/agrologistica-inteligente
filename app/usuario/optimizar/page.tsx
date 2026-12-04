@@ -145,8 +145,7 @@ export default async function UsuarioOptimizarPage() {
     comunidadActiva &&
     temporadas.length > 0 &&
     centros.length > 0 &&
-    vehiculos.length > 0 &&
-    cargas.length > 0;
+    vehiculos.length > 0;
 
   const fechaSugerida = new Date().toISOString().slice(0, 10);
 

@@ -281,7 +281,7 @@ export function PanelOptimizarProductor({
         />
       ) : null}
 
-      {sinCargas ? (
+      {sinCargas && !resultado?.ok ? (
         <AlertaEstado
           tipo="info"
           titulo="Sin cargas elegibles"
