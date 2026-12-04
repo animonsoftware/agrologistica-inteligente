@@ -85,12 +85,12 @@ export default async function UsuarioCargasPage() {
     <div className="space-y-6">
       <EncabezadoPagina
         titulo="Mis cargas"
-        descripcion="Declara, edita o da de baja tus cargas pendientes, y marca como recogidas las que ya entregaste. Las filas están aisladas por tu sesión y RLS."
+        descripcion="Declara, edita o elimina cualquiera de tus cargas, y marca como recogidas las que ya entregaste. Si una carga ya está en una ruta, se quita de ella y la ruta se borra si queda vacía. Las filas están aisladas por tu sesión y RLS."
       />
       <AlertaEstado
         tipo="info"
         titulo="Tus cargas, bajo tu control"
-        mensaje="Puedes marcar tus cargas como recogidas cuando las entregues, incluso si aún no tienen una ruta asignada. El administrador las consulta para armar el plan de recolección, sin cambiar cantidades ni fechas."
+        mensaje="Puedes eliminar cargas pendientes, asignadas o recogidas con el botón de papelera. Al borrar la última carga de una ruta, la ruta vacía también se elimina."
       />
       {error ? (
         <AlertaEstado tipo="error" titulo="Error al cargar tus cargas" mensaje="No se pudieron consultar tus registros." />

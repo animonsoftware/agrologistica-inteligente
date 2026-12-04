@@ -120,7 +120,10 @@ export function ModuloCargas({
       obtenerValorFiltroExtra={(c) => c.estado}
       puedeCrear={puedeCrear && !soloLectura}
       puedeEditar={(c) => !soloLectura && c.estado === "pendiente"}
-      puedeEliminar={(c) => !soloLectura && c.estado === "pendiente"}
+      puedeEliminar={() => !soloLectura}
+      mensajeConfirmarEliminar={(c) =>
+        `¿Eliminar la carga #${c.id_carga} (${Number(c.cantidad_kg).toLocaleString("es-BO")} kg)? Si está asignada a una ruta, se quitará de ella y la ruta se borrará si queda vacía.`
+      }
       accionCrear={declararCarga}
       accionEditar={editarCargaPropia}
       accionEliminar={eliminarCargaPropia}

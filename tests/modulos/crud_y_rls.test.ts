@@ -28,10 +28,12 @@ const mockDelete = vi.fn();
 const mockInsert = vi.fn();
 const mockSelect = vi.fn();
 const mockFrom = vi.fn();
+const mockRpc = vi.fn();
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     from: mockFrom,
+    rpc: mockRpc,
   })),
 }));
 
@@ -543,13 +545,19 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("impide editar o borrar una carga propia si ya fue asignada a una ruta", async () => {
+  it("permite eliminar una carga propia aunque ya esté asignada a una ruta", async () => {
+    mockRpc.mockResolvedValue({ error: null });
     mockGetCurrentUser.mockResolvedValue({ id: "usuario-A" });
     mockFrom.mockReturnValue({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
           maybeSingle: vi.fn().mockResolvedValue({
-            data: { id_carga: 51, owner_id: "usuario-A", estado: "asignada" },
+            data: {
+              id_carga: 51,
+              owner_id: "usuario-A",
+              estado: "asignada",
+              id_ruta: 7,
+            },
             error: null,
           }),
         })),
@@ -568,8 +576,11 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     const resDel = await eliminarCargaPropia(51);
 
     expect(resEdit.ok).toBe(false);
-    expect(resDel.ok).toBe(false);
+    expect(resDel.ok).toBe(true);
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledWith("rpc_eliminar_carga_productor", {
+      p_id_carga: 51,
+    });
   });
 });

@@ -46,6 +46,7 @@ interface GestorCatalogoProps<T> {
   puedeCrear?: boolean;
   puedeEditar?: (item: T) => boolean;
   puedeEliminar?: (item: T) => boolean;
+  mensajeConfirmarEliminar?: (item: T) => string;
   accionCrear: (estado: EstadoAccion, datos: FormData) => Promise<EstadoAccion>;
   accionEditar: (
     id: number,
@@ -70,6 +71,7 @@ export function GestorCatalogo<T>({
   puedeCrear = true,
   puedeEditar,
   puedeEliminar,
+  mensajeConfirmarEliminar,
   accionCrear,
   accionEditar,
   accionEliminar,
@@ -150,7 +152,9 @@ export function GestorCatalogo<T>({
   function manejarEliminar(item: T) {
     const titulo = obtenerTitulo(item);
     const confirmar = window.confirm(
-      `¿Confirmas dar de baja o eliminar "${titulo}"? Si tiene historial asociado (cargas, rutas o planes), se desactivará sin borrar sus datos.`
+      mensajeConfirmarEliminar
+        ? mensajeConfirmarEliminar(item)
+        : `¿Confirmas dar de baja o eliminar "${titulo}"? Si tiene historial asociado (cargas, rutas o planes), se desactivará sin borrar sus datos.`
     );
     if (!confirmar) return;
 

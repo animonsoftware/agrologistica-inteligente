@@ -232,47 +232,87 @@ export async function editarCargaPropia(
 }
 
 /**
- * Elimina únicamente cargas en estado pendiente.
- * Cargas asignadas o recogidas forman parte del historial de rutas y no pueden borrarse.
+ * Elimina una carga propia en cualquier estado (pendiente, asignada o recogida).
+ * Usa la RPC transaccional, que valida la propiedad y borra la ruta si queda
+ * vacía. Si la migración 37 aún no está aplicada, conserva el borrado directo
+ * de cargas pendientes.
  */
 export async function eliminarCargaPropia(id: number): Promise<EstadoAccion> {
   const perfil = await getCurrentProfile();
   if (!perfil) return { ok: false, mensaje: "No autenticado." };
 
+  const parsed = z.coerce
+    .number()
+    .int()
+    .positive("ID de carga inválido.")
+    .safeParse(id);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      mensaje: parsed.error.issues[0]?.message ?? "ID de carga inválido.",
+    };
+  }
+
   const supabase = await createClient();
-  const { data: existente } = await supabase
+  const { data: existente, error: errorConsulta } = await supabase
     .from("carga")
-    .select("id_carga, owner_id, estado")
-    .eq("id_carga", id)
+    .select("id_carga, owner_id, estado, id_ruta")
+    .eq("id_carga", parsed.data)
     .maybeSingle();
 
+  if (errorConsulta) {
+    return { ok: false, mensaje: "No se pudo verificar la carga." };
+  }
   if (!existente) {
     return { ok: false, mensaje: "Carga no encontrada." };
   }
   if (existente.owner_id !== perfil.id) {
     return { ok: false, mensaje: "No puedes eliminar cargas de otro productor." };
   }
-  if (existente.estado !== "pendiente") {
-    return {
-      ok: false,
-      mensaje:
-        "No se permite borrar cargas asignadas o recogidas porque pertenecen al historial de rutas.",
-    };
-  }
 
-  const { error } = await supabase
-    .from("carga")
-    .delete()
-    .eq("id_carga", id)
-    .eq("owner_id", perfil.id)
-    .eq("estado", "pendiente");
+  const { error } = await supabase.rpc("rpc_eliminar_carga_productor", {
+    p_id_carga: parsed.data,
+  });
 
   if (error) {
-    return { ok: false, mensaje: "No se pudo eliminar la carga." };
+    const mensajeRpc = String(error.message ?? "");
+    const faltaMigracion =
+      error.code === "PGRST202" ||
+      mensajeRpc.includes("rpc_eliminar_carga_productor");
+
+    if (
+      faltaMigracion &&
+      existente.estado === "pendiente" &&
+      existente.id_ruta === null
+    ) {
+      const { error: errorDelete } = await supabase
+        .from("carga")
+        .delete()
+        .eq("id_carga", parsed.data)
+        .eq("owner_id", perfil.id)
+        .eq("estado", "pendiente");
+
+      if (errorDelete) {
+        return { ok: false, mensaje: "No se pudo eliminar la carga." };
+      }
+    } else {
+      return {
+        ok: false,
+        mensaje: faltaMigracion
+          ? "Falta aplicar la migración sql/37_eliminar_carga_productor.sql en Supabase."
+          : mensajeRpc || "No se pudo eliminar la carga.",
+      };
+    }
   }
+
   revalidatePath("/usuario/cargas");
+  revalidatePath("/usuario/rutas");
+  revalidatePath("/usuario/dashboard");
+  revalidatePath("/usuario/optimizar");
   revalidatePath("/admin/cargas");
-  return { ok: true, mensaje: "Carga pendiente eliminada." };
+  revalidatePath("/admin/rutas");
+  revalidatePath("/admin/dashboard");
+  return { ok: true, mensaje: "Carga eliminada." };
 }
 
 /**
