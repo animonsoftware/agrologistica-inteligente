@@ -24,6 +24,8 @@ export interface RutaOptimizadaProductor {
   demanda_kg: number;
   distancia_km: number;
   costo_total: number;
+  id_comunidad_recogida: number;
+  comunidad_recogida_nombre: string;
 }
 
 export interface CargaNoAsignadaProductor {
@@ -165,41 +167,12 @@ export async function optimizarMisRutas(entrada: {
   }
 
   const idComunidadCentro = Number(centro.id_comunidad);
-  let distanciaTotalKm = 0;
-
-  if (idComunidad !== idComunidadCentro) {
-    const [idaRes, vueltaRes] = await Promise.all([
-      supabase
-        .from("distancia")
-        .select("distancia_km")
-        .eq("id_origen", idComunidadCentro)
-        .eq("id_destino", idComunidad)
-        .maybeSingle(),
-      supabase
-        .from("distancia")
-        .select("distancia_km")
-        .eq("id_origen", idComunidad)
-        .eq("id_destino", idComunidadCentro)
-        .maybeSingle(),
-    ]);
-
-    if (idaRes.error || vueltaRes.error) {
-      return fallo("No se pudo consultar la matriz de distancias.");
-    }
-    if (!idaRes.data || !vueltaRes.data) {
-      return fallo(
-        `Falta la distancia manual entre el centro de acopio y tu comunidad (${idComunidadCentro} ↔ ${idComunidad}).`
-      );
-    }
-
-    distanciaTotalKm = redondear2(
-      Number(idaRes.data.distancia_km) + Number(vueltaRes.data.distancia_km)
-    );
-  }
 
   const { data: cargasRaw, error: errorCargas } = await supabase
     .from("carga")
-    .select("id_carga, cantidad_kg, fecha_disponible, id_temporada")
+    .select(
+      "id_carga, cantidad_kg, fecha_disponible, id_temporada, id_comunidad_recogida"
+    )
     .eq("id_productor", perfil.id_productor)
     .eq("owner_id", perfil.id)
     .eq("id_temporada", id_temporada)
@@ -209,6 +182,14 @@ export async function optimizarMisRutas(entrada: {
     .order("id_carga");
 
   if (errorCargas) {
+    if (
+      errorCargas.code === "42703" ||
+      errorCargas.message.includes("id_comunidad_recogida")
+    ) {
+      return fallo(
+        "Falta aplicar la migración del lugar de recogida. Contacta al administrador."
+      );
+    }
     return fallo("No se pudieron consultar tus cargas pendientes.");
   }
 
@@ -216,8 +197,16 @@ export async function optimizarMisRutas(entrada: {
     .map((c) => ({
       id_carga: Number(c.id_carga),
       cantidad_kg: Number(c.cantidad_kg),
+      id_comunidad_recogida: Number(
+        c.id_comunidad_recogida ?? idComunidad
+      ),
     }))
-    .filter((c) => Number.isFinite(c.cantidad_kg) && c.cantidad_kg > 0);
+    .filter(
+      (c) =>
+        Number.isFinite(c.cantidad_kg) &&
+        c.cantidad_kg > 0 &&
+        Number.isFinite(c.id_comunidad_recogida)
+    );
 
   if (cargas.length === 0) {
     return fallo(
@@ -328,35 +317,176 @@ export async function optimizarMisRutas(entrada: {
     );
   }
 
-  const asignacion = asignarCargasProductor(
-    cargas,
-    vehiculos,
-    distanciaTotalKm
+  const idsComunidadesRecogida = Array.from(
+    new Set(cargas.map((c) => c.id_comunidad_recogida))
   );
 
-  if (asignacion.cargas_no_asignadas.length > 0) {
+  const { data: comunidadesRecogida, error: errorComunidadesRecogida } =
+    await supabase
+      .from("comunidad")
+      .select("id_comunidad, nombre, activo")
+      .in("id_comunidad", idsComunidadesRecogida);
+
+  if (errorComunidadesRecogida) {
+    return fallo("No se pudieron consultar los lugares de recogida.");
+  }
+
+  const mapaComunidades = new Map(
+    (comunidadesRecogida ?? []).map(
+      (c) =>
+        [
+          Number(c.id_comunidad),
+          { nombre: String(c.nombre), activo: c.activo === true },
+        ] as const
+    )
+  );
+
+  for (const idComunidadRecogida of idsComunidadesRecogida) {
+    const info = mapaComunidades.get(idComunidadRecogida);
+    if (!info) {
+      return fallo(`El lugar de recogida ${idComunidadRecogida} no existe.`);
+    }
+    if (!info.activo) {
+      return fallo(`El lugar de recogida ${info.nombre} está inactivo.`);
+    }
+  }
+
+  const distanciasPorComunidad = new Map<number, number>();
+
+  for (const idComunidadRecogida of idsComunidadesRecogida) {
+    if (idComunidadRecogida === idComunidadCentro) {
+      distanciasPorComunidad.set(idComunidadRecogida, 0);
+      continue;
+    }
+
+    const [idaRes, vueltaRes] = await Promise.all([
+      supabase
+        .from("distancia")
+        .select("distancia_km")
+        .eq("id_origen", idComunidadCentro)
+        .eq("id_destino", idComunidadRecogida)
+        .maybeSingle(),
+      supabase
+        .from("distancia")
+        .select("distancia_km")
+        .eq("id_origen", idComunidadRecogida)
+        .eq("id_destino", idComunidadCentro)
+        .maybeSingle(),
+    ]);
+
+    if (idaRes.error || vueltaRes.error) {
+      return fallo("No se pudo consultar la matriz de distancias.");
+    }
+    if (!idaRes.data || !vueltaRes.data) {
+      const nombre =
+        mapaComunidades.get(idComunidadRecogida)?.nombre ?? idComunidadRecogida;
+      return fallo(
+        `Falta la distancia manual entre el centro de acopio y el lugar de recogida ${nombre} (${idComunidadCentro} ↔ ${idComunidadRecogida}).`
+      );
+    }
+
+    distanciasPorComunidad.set(
+      idComunidadRecogida,
+      redondear2(
+        Number(idaRes.data.distancia_km) + Number(vueltaRes.data.distancia_km)
+      )
+    );
+  }
+
+  const grupos = new Map<
+    number,
+    { id_carga: number; cantidad_kg: number }[]
+  >();
+
+  for (const carga of cargas) {
+    const grupo = grupos.get(carga.id_comunidad_recogida) ?? [];
+    grupo.push({ id_carga: carga.id_carga, cantidad_kg: carga.cantidad_kg });
+    grupos.set(carga.id_comunidad_recogida, grupo);
+  }
+
+  const gruposOrdenados = Array.from(grupos.entries())
+    .map(([idComunidadRecogida, cargasGrupo]) => ({
+      id_comunidad_recogida: idComunidadRecogida,
+      cargas: cargasGrupo,
+      demanda_kg: redondear2(
+        cargasGrupo.reduce((suma, c) => suma + c.cantidad_kg, 0)
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        b.demanda_kg - a.demanda_kg ||
+        a.id_comunidad_recogida - b.id_comunidad_recogida
+    );
+
+  const vehiculosUsados = new Set<number>();
+  const rutasAsignadas: {
+    id_vehiculo: number;
+    placa: string;
+    ids_carga: number[];
+    demanda_kg: number;
+    distancia_km: number;
+    costo_total: number;
+    id_comunidad_recogida: number;
+    comunidad_recogida_nombre: string;
+  }[] = [];
+  const cargasNoAsignadas: CargaNoAsignadaProductor[] = [];
+
+  for (const grupo of gruposOrdenados) {
+    const vehiculosDisponibles = vehiculos.filter(
+      (v) => !vehiculosUsados.has(v.id_vehiculo)
+    );
+    const distanciaKm =
+      distanciasPorComunidad.get(grupo.id_comunidad_recogida) ?? 0;
+    const asignacionGrupo = asignarCargasProductor(
+      grupo.cargas,
+      vehiculosDisponibles,
+      distanciaKm
+    );
+
+    for (const carga of asignacionGrupo.cargas_no_asignadas) {
+      cargasNoAsignadas.push({
+        id_carga: carga.id_carga,
+        cantidad_kg: carga.cantidad_kg,
+      });
+    }
+
+    const nombreComunidad =
+      mapaComunidades.get(grupo.id_comunidad_recogida)?.nombre ?? "—";
+
+    for (const ruta of asignacionGrupo.rutas) {
+      vehiculosUsados.add(ruta.id_vehiculo);
+      rutasAsignadas.push({
+        id_vehiculo: ruta.id_vehiculo,
+        placa: ruta.placa,
+        ids_carga: ruta.ids_carga,
+        demanda_kg: ruta.demanda_kg,
+        distancia_km: ruta.distancia_km,
+        costo_total: ruta.desglose_costo.total,
+        id_comunidad_recogida: grupo.id_comunidad_recogida,
+        comunidad_recogida_nombre: nombreComunidad,
+      });
+    }
+  }
+
+  if (cargasNoAsignadas.length > 0) {
     const kgSinAsignar = redondear2(
-      asignacion.cargas_no_asignadas.reduce(
+      cargasNoAsignadas.reduce(
         (suma, c) => suma + (Number.isFinite(c.cantidad_kg) ? c.cantidad_kg : 0),
         0
       )
     );
-    const cantidad = asignacion.cargas_no_asignadas.length;
     return {
       ok: false,
-      mensaje: `No se pudieron asignar ${cantidad} carga(s) (${kgSinAsignar} kg). Revisa las capacidades y los costos de tus vehículos.`,
-      cargas_no_asignadas: asignacion.cargas_no_asignadas.map((c) => ({
-        id_carga: c.id_carga,
-        cantidad_kg: c.cantidad_kg,
-      })),
+      mensaje: `No se pudieron asignar ${cargasNoAsignadas.length} carga(s) (${kgSinAsignar} kg). Revisa las capacidades, los lugares de recogida y los costos de tus vehículos.`,
+      cargas_no_asignadas: cargasNoAsignadas,
     };
   }
 
-  if (asignacion.rutas.length === 0) {
+  if (rutasAsignadas.length === 0) {
     return fallo("No se generaron rutas para las cargas seleccionadas.");
   }
 
-  const asignaciones = asignacion.rutas.map((r) => ({
+  const asignaciones = rutasAsignadas.map((r) => ({
     id_vehiculo: r.id_vehiculo,
     ids_carga: r.ids_carga,
   }));
@@ -388,14 +518,16 @@ export async function optimizarMisRutas(entrada: {
         .filter((id) => Number.isFinite(id) && id > 0)
     : [];
 
-  const rutas: RutaOptimizadaProductor[] = asignacion.rutas.map((r, i) => ({
+  const rutas: RutaOptimizadaProductor[] = rutasAsignadas.map((r, i) => ({
     id_ruta: idsRutas[i] ?? 0,
     id_vehiculo: r.id_vehiculo,
     placa: r.placa,
     ids_carga: r.ids_carga,
     demanda_kg: r.demanda_kg,
     distancia_km: r.distancia_km,
-    costo_total: r.desglose_costo.total,
+    costo_total: r.costo_total,
+    id_comunidad_recogida: r.id_comunidad_recogida,
+    comunidad_recogida_nombre: r.comunidad_recogida_nombre,
   }));
 
   const totalKg = redondear2(

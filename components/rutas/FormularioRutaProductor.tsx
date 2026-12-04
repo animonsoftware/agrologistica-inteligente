@@ -22,6 +22,8 @@ export interface CargaRutaOpcion {
   id_carga: number;
   cantidad_kg: number;
   fecha_disponible: string;
+  id_comunidad_recogida: number | null;
+  comunidad_recogida_nombre: string;
 }
 
 interface FormularioRutaProductorProps {
@@ -64,9 +66,51 @@ export function FormularioRutaProductor({
   );
 
   const excedeCapacidad = capacidad > 0 && totalKg > capacidad;
-  const todasSeleccionadas = cargas.length > 0 && seleccion.length === cargas.length;
+
+  const haySeleccion = seleccion.length > 0;
+
+  const comunidadSeleccionada = useMemo(() => {
+    const primera = cargas.find((c) => seleccion.includes(c.id_carga));
+    return primera?.id_comunidad_recogida ?? null;
+  }, [cargas, seleccion]);
+
+  const cargasDeComunidad = useMemo(
+    () =>
+      !haySeleccion
+        ? []
+        : cargas.filter(
+            (c) => c.id_comunidad_recogida === comunidadSeleccionada
+          ),
+    [cargas, comunidadSeleccionada, haySeleccion]
+  );
+
+  const todasSeleccionadas =
+    cargasDeComunidad.length > 0 &&
+    cargasDeComunidad.every((c) => seleccion.includes(c.id_carga));
+
+  const nombreComunidadSeleccionada = useMemo(() => {
+    const primera = cargas.find((c) => seleccion.includes(c.id_carga));
+    return primera?.comunidad_recogida_nombre ?? null;
+  }, [cargas, seleccion]);
 
   function alternarCarga(idCarga: number) {
+    const carga = cargas.find((c) => c.id_carga === idCarga);
+    if (!carga) return;
+
+    if (
+      !seleccion.includes(idCarga) &&
+      haySeleccion &&
+      carga.id_comunidad_recogida !== comunidadSeleccionada
+    ) {
+      setFeedback({
+        ok: false,
+        mensaje:
+          "Todas las cargas de una ruta deben tener el mismo lugar de recogida.",
+      });
+      return;
+    }
+
+    setFeedback(null);
     setSeleccion((prev) =>
       prev.includes(idCarga)
         ? prev.filter((id) => id !== idCarga)
@@ -75,10 +119,40 @@ export function FormularioRutaProductor({
   }
 
   function alternarTodas() {
-    setSeleccion(todasSeleccionadas ? [] : cargas.map((c) => c.id_carga));
+    if (todasSeleccionadas) {
+      setSeleccion([]);
+      setFeedback(null);
+      return;
+    }
+
+    const comunidad = haySeleccion
+      ? comunidadSeleccionada
+      : (cargas.find((c) => c.id_comunidad_recogida !== null)
+          ?.id_comunidad_recogida ?? null);
+    setSeleccion(
+      cargas
+        .filter((c) => c.id_comunidad_recogida === comunidad)
+        .map((c) => c.id_carga)
+    );
+    setFeedback(null);
   }
 
   function manejarSubmit(formData: FormData) {
+    const comunidadesSeleccionadas = new Set(
+      cargas
+        .filter((c) => seleccion.includes(c.id_carga))
+        .map((c) => c.id_comunidad_recogida)
+    );
+
+    if (comunidadesSeleccionadas.size > 1) {
+      setFeedback({
+        ok: false,
+        mensaje:
+          "Todas las cargas de una ruta deben tener el mismo lugar de recogida.",
+      });
+      return;
+    }
+
     if (excedeCapacidad) {
       setFeedback({
         ok: false,
@@ -106,8 +180,9 @@ export function FormularioRutaProductor({
             Crear ruta manual
           </h2>
           <p className="text-xs text-forest/70">
-            Origen: {comunidadOrigen ?? "tu comunidad"} · El recorrido se calcula
-            de ida y vuelta desde el centro de acopio.
+            Origen:{" "}
+            {nombreComunidadSeleccionada ?? comunidadOrigen ?? "tu comunidad"} ·
+            El recorrido se calcula de ida y vuelta desde el centro de acopio.
           </p>
         </div>
       </div>
@@ -218,10 +293,19 @@ export function FormularioRutaProductor({
                     value={c.id_carga}
                     checked={seleccion.includes(c.id_carga)}
                     onChange={() => alternarCarga(c.id_carga)}
-                    disabled={pendiente}
+                    disabled={
+                      pendiente ||
+                      (haySeleccion &&
+                        c.id_comunidad_recogida !== comunidadSeleccionada)
+                    }
                     className="h-4 w-4 rounded border-forest/30 text-forest-dark focus:ring-leaf"
                   />
-                  <span className="text-forest-dark">Carga #{c.id_carga}</span>
+                  <span className="min-w-0 text-forest-dark">
+                    Carga #{c.id_carga}
+                    <span className="block truncate text-xs text-forest/60">
+                      Recoger en: {c.comunidad_recogida_nombre}
+                    </span>
+                  </span>
                 </label>
                 <span className="text-xs text-forest/70">
                   Disponible: {c.fecha_disponible}

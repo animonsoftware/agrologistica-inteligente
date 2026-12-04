@@ -152,13 +152,15 @@ Una carga es la cantidad de almendra que necesitas transportar.
   3. Completa:
        - Productor: se completa automáticamente con tu cuenta.
        - Temporada *: selecciona la temporada activa.
+       - Lugar de recogida *: comunidad activa donde se recogerá la carga.
        - Cantidad (kg) *: peso de la carga (mayor que 0).
        - Fecha disponible *: desde cuándo puede recogerse.
        - Observaciones (opcional).
   4. Guarda la carga.
 
 La carga queda en estado "Pendiente" hasta que se le asigne una ruta.
-Puedes editar o eliminar una carga mientras siga "Pendiente".
+Puedes editar una carga mientras siga "Pendiente" y eliminarla en cualquier
+estado; si estaba en una ruta, la ruta se elimina cuando queda vacía.
 
 
 ------------------------------------------------------------------------
@@ -207,7 +209,10 @@ Pasos:
        - Total asignado (kg)
        - Distancia total (km)
        - Costo total (Bs)
-     y una tabla por ruta con vehículo, cargas, kg, km y costo.
+     y una tabla por ruta con lugar de recogida, vehículo, cargas, kg, km y
+     costo. Si tus cargas tienen lugares de recogida distintos, el sistema
+     usa un vehículo distinto para cada lugar y calcula la distancia desde el
+     centro de acopio hasta ese lugar.
 
 Si las cargas no caben en tu flota, el sistema mostrará un aviso y las
 cargas que no pudieron asignarse. En ese caso:
@@ -249,13 +254,15 @@ formulario "Crear ruta manual".
   1. Selecciona el "Vehículo".
   2. Selecciona el "Centro de acopio".
   3. Elige la "Fecha".
-  4. Marca las cargas pendientes a recoger.
+  4. Marca las cargas pendientes a recoger. Todas deben tener el mismo lugar
+     de recogida; el formulario bloquea las cargas de otras comunidades.
   5. Revisa el total seleccionado frente a la capacidad del vehículo.
   6. Haz clic en "Crear ruta".
 
-El recorrido se calcula de ida y vuelta desde el centro de acopio a tu
-comunidad. No podrás crear la ruta si la suma de cargas supera la capacidad
-del vehículo o si no seleccionas al menos una carga.
+El recorrido se calcula de ida y vuelta desde el centro de acopio al lugar
+de recogida de las cargas. No podrás crear la ruta si la suma de cargas
+supera la capacidad del vehículo, si mezclas comunidades o si no seleccionas
+al menos una carga.
 
 
 ------------------------------------------------------------------------

@@ -19,6 +19,22 @@ function mensajeDatos(parsed: ReturnType<typeof esquemaCarga.safeParse>): string
   return "";
 }
 
+async function validarComunidadRecogida(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  idComunidad: number
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("comunidad")
+    .select("id_comunidad, activo")
+    .eq("id_comunidad", idComunidad)
+    .maybeSingle();
+
+  if (error) return "No se pudo verificar el lugar de recogida.";
+  if (!data) return "El lugar de recogida no existe.";
+  if (!data.activo) return "El lugar de recogida está inactivo.";
+  return null;
+}
+
 /** Acción del productor: declara una carga propia en estado pendiente. */
 export async function declararCarga(
   _estado: EstadoAccion,
@@ -48,6 +64,7 @@ export async function declararCarga(
   const parsed = esquemaCarga.safeParse({
     id_productor: idProductor,
     id_temporada: datos.get("id_temporada"),
+    id_comunidad_recogida: datos.get("id_comunidad_recogida"),
     cantidad_kg: datos.get("cantidad_kg"),
     fecha_disponible: datos.get("fecha_disponible"),
     observaciones: datos.get("observaciones"),
@@ -100,6 +117,14 @@ export async function declararCarga(
     };
   }
 
+  const errorComunidadRecogida = await validarComunidadRecogida(
+    supabase,
+    parsed.data.id_comunidad_recogida
+  );
+  if (errorComunidadRecogida) {
+    return { ok: false, mensaje: errorComunidadRecogida };
+  }
+
   const { error } = await supabase.from("carga").insert({
     ...parsed.data,
     estado: "pendiente",
@@ -148,6 +173,7 @@ export async function editarCargaPropia(
   const parsed = esquemaCarga.safeParse({
     id_productor: idProductor,
     id_temporada: datos.get("id_temporada"),
+    id_comunidad_recogida: datos.get("id_comunidad_recogida"),
     cantidad_kg: datos.get("cantidad_kg"),
     fecha_disponible: datos.get("fecha_disponible"),
     observaciones: datos.get("observaciones"),
@@ -210,12 +236,21 @@ export async function editarCargaPropia(
     };
   }
 
+  const errorComunidadRecogida = await validarComunidadRecogida(
+    supabase,
+    parsed.data.id_comunidad_recogida
+  );
+  if (errorComunidadRecogida) {
+    return { ok: false, mensaje: errorComunidadRecogida };
+  }
+
   const { error } = await supabase
     .from("carga")
     .update({
       cantidad_kg: parsed.data.cantidad_kg,
       fecha_disponible: parsed.data.fecha_disponible,
       id_temporada: parsed.data.id_temporada,
+      id_comunidad_recogida: parsed.data.id_comunidad_recogida,
       observaciones: parsed.data.observaciones ?? null,
     })
     .eq("id_carga", id)

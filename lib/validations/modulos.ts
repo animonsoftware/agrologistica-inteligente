@@ -136,6 +136,10 @@ export const esquemaDistancia = z
 export const esquemaCarga = z.object({
   id_productor: z.coerce.number().int().positive("Selecciona un productor."),
   id_temporada: z.coerce.number().int().positive("Selecciona una temporada."),
+  id_comunidad_recogida: z.coerce
+    .number()
+    .int()
+    .positive("Selecciona el lugar de recogida."),
   cantidad_kg: z.coerce
     .number()
     .positive("La cantidad debe ser mayor a 0 kg."),

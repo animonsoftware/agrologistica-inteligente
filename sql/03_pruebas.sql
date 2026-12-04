@@ -145,3 +145,19 @@ SELECT
        OR (tablename = 'vehiculo_tarifa' AND policyname IN ('tarifa_select', 'tarifa_insert', 'tarifa_update', 'tarifa_delete'))
      )
   ) AS politicas_autonomia;
+
+-- 5. Verificación de estructura de la migración 38 (lugar de recogida) ---------
+-- Esperado: carga_comunidad_recogida = 1, fk_carga_comunidad_recogida = 1,
+-- trigger_carga_comunidad_recogida = 1 y funcion_ruta_productor = 1.
+SELECT
+  (SELECT COUNT(*) FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'carga'
+     AND column_name = 'id_comunidad_recogida') AS carga_comunidad_recogida,
+  (SELECT COUNT(*) FROM pg_constraint
+   WHERE conname = 'fk_carga_comunidad_recogida') AS fk_carga_comunidad_recogida,
+  (SELECT COUNT(*) FROM pg_trigger
+   WHERE tgname = 'trg_carga_comunidad_recogida') AS trigger_carga_comunidad_recogida,
+  (SELECT COUNT(*) FROM pg_proc p
+   JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public'
+     AND p.proname = 'rpc_crear_ruta_productor') AS funcion_ruta_productor;

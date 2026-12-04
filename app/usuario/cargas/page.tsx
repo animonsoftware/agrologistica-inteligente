@@ -16,11 +16,15 @@ export default async function UsuarioCargasPage() {
   const idProductor = perfil.id_productor;
 
   // RLS filtra las filas privadas; el filtro explícito refuerza el aislamiento.
-  const [{ data: cargasRaw, error }, { data: temporadas }] = await Promise.all([
+  const [
+    { data: cargasRaw, error },
+    { data: temporadas },
+    { data: comunidades, error: errorComunidades },
+  ] = await Promise.all([
     supabase
       .from("carga")
       .select(
-        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, observaciones, ruta(estado), productor(nombre), temporada(nombre)"
+        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_comunidad_recogida, id_ruta, observaciones, ruta(estado), productor(nombre), temporada(nombre)"
       )
       .or(filtroCargasPropias(perfil))
       .order("fecha_disponible", { ascending: false }),
@@ -29,6 +33,11 @@ export default async function UsuarioCargasPage() {
       .select("id_temporada, nombre")
       .eq("activo", true)
       .order("fecha_inicio", { ascending: false }),
+    supabase
+      .from("comunidad")
+      .select("id_comunidad, nombre")
+      .eq("activo", true)
+      .order("nombre"),
   ]);
 
   const productores = idProductor
@@ -41,26 +50,47 @@ export default async function UsuarioCargasPage() {
       ).data
     : [];
 
+  const mapaComunidades = new Map(
+    (comunidades ?? []).map((c) => [c.id_comunidad, c.nombre] as const)
+  );
+  const comunidadPorProductor = new Map(
+    (productores ?? []).map(
+      (p) => [p.id_productor, p.id_comunidad] as const
+    )
+  );
+
   const cargas: CargaFila[] = error
     ? []
-    : (cargasRaw ?? []).map((c) => ({
-        id_carga: c.id_carga,
-        cantidad_kg: Number(c.cantidad_kg),
-        fecha_disponible: c.fecha_disponible,
-        estado: c.estado,
-        id_productor: c.id_productor,
-        id_temporada: c.id_temporada,
-        id_ruta: c.id_ruta ?? null,
-        observaciones: c.observaciones ?? null,
-        ruta_estado:
-          (Array.isArray(c.ruta)
-            ? c.ruta[0]?.estado
-            : (c.ruta as { estado: EstadoRuta } | null)?.estado) ?? null,
-        productor_nombre:
-          (Array.isArray(c.productor) ? c.productor[0]?.nombre : (c.productor as { nombre: string } | null)?.nombre) ?? "—",
-        temporada_nombre:
-          (Array.isArray(c.temporada) ? c.temporada[0]?.nombre : (c.temporada as { nombre: string } | null)?.nombre) ?? "—",
-      }));
+    : (cargasRaw ?? []).map((c) => {
+        const idComunidadRecogida =
+          c.id_comunidad_recogida ??
+          comunidadPorProductor.get(c.id_productor) ??
+          null;
+
+        return {
+          id_carga: c.id_carga,
+          cantidad_kg: Number(c.cantidad_kg),
+          fecha_disponible: c.fecha_disponible,
+          estado: c.estado,
+          id_productor: c.id_productor,
+          id_temporada: c.id_temporada,
+          id_comunidad_recogida: idComunidadRecogida,
+          comunidad_recogida_nombre:
+            idComunidadRecogida !== null
+              ? (mapaComunidades.get(idComunidadRecogida) ?? "—")
+              : "—",
+          id_ruta: c.id_ruta ?? null,
+          observaciones: c.observaciones ?? null,
+          ruta_estado:
+            (Array.isArray(c.ruta)
+              ? c.ruta[0]?.estado
+              : (c.ruta as { estado: EstadoRuta } | null)?.estado) ?? null,
+          productor_nombre:
+            (Array.isArray(c.productor) ? c.productor[0]?.nombre : (c.productor as { nombre: string } | null)?.nombre) ?? "—",
+          temporada_nombre:
+            (Array.isArray(c.temporada) ? c.temporada[0]?.nombre : (c.temporada as { nombre: string } | null)?.nombre) ?? "—",
+        };
+      });
 
   const opcionesProd = (productores ?? []).map((p) => ({
     valor: p.id_productor,
@@ -69,6 +99,10 @@ export default async function UsuarioCargasPage() {
   const opcionesTemp = (temporadas ?? []).map((t) => ({
     valor: t.id_temporada,
     etiqueta: t.nombre,
+  }));
+  const opcionesCom = (comunidades ?? []).map((c) => ({
+    valor: c.id_comunidad,
+    etiqueta: c.nombre,
   }));
 
   const productorActivo = opcionesProd.length > 0;
@@ -79,7 +113,8 @@ export default async function UsuarioCargasPage() {
     idProductor !== null &&
     productorActivo &&
     comunidadDefinida &&
-    opcionesTemp.length > 0;
+    opcionesTemp.length > 0 &&
+    opcionesCom.length > 0;
 
   return (
     <div className="space-y-6">
@@ -94,6 +129,13 @@ export default async function UsuarioCargasPage() {
       />
       {error ? (
         <AlertaEstado tipo="error" titulo="Error al cargar tus cargas" mensaje="No se pudieron consultar tus registros." />
+      ) : null}
+      {errorComunidades ? (
+        <AlertaEstado
+          tipo="error"
+          titulo="Error al cargar las comunidades"
+          mensaje="No se pudo consultar el listado de lugares de recogida disponibles."
+        />
       ) : null}
       {idProductor === null ? (
         <AlertaEstado
@@ -127,6 +169,7 @@ export default async function UsuarioCargasPage() {
         registros={cargas}
         productores={opcionesProd}
         temporadas={opcionesTemp}
+        comunidades={opcionesCom}
         idProductorFijo={idProductor ?? undefined}
         puedeCrear={puedeCrear}
       />

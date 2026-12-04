@@ -12,6 +12,8 @@ import type { Carga, EstadoRuta } from "@/lib/types/dominio";
 export type CargaFila = Carga & {
   productor_nombre: string;
   temporada_nombre: string;
+  id_comunidad_recogida: number | null;
+  comunidad_recogida_nombre: string;
   observaciones?: string | null;
   ruta_estado?: EstadoRuta | null;
 };
@@ -20,6 +22,11 @@ function construirColumnas(soloLectura: boolean): ColumnaModulo<CargaFila>[] {
   return [
     { clave: "productor_nombre", encabezado: "Productor", renderizar: (c) => c.productor_nombre },
     { clave: "temporada_nombre", encabezado: "Temporada", renderizar: (c) => c.temporada_nombre },
+    {
+      clave: "comunidad_recogida_nombre",
+      encabezado: "Lugar de recogida",
+      renderizar: (c) => c.comunidad_recogida_nombre,
+    },
     {
       clave: "cantidad_kg",
       encabezado: "Cantidad (kg)",
@@ -50,6 +57,7 @@ export function ModuloCargas({
   registros,
   productores = [],
   temporadas = [],
+  comunidades = [],
   idProductorFijo,
   puedeCrear = true,
   soloLectura = false,
@@ -57,6 +65,7 @@ export function ModuloCargas({
   registros: CargaFila[];
   productores?: OpcionCampo[];
   temporadas?: OpcionCampo[];
+  comunidades?: OpcionCampo[];
   idProductorFijo?: number;
   puedeCrear?: boolean;
   soloLectura?: boolean;
@@ -77,6 +86,13 @@ export function ModuloCargas({
       tipo: "select",
       requerido: true,
       opciones: temporadas,
+    },
+    {
+      clave: "id_comunidad_recogida",
+      etiqueta: "Lugar de recogida",
+      tipo: "select",
+      requerido: true,
+      opciones: comunidades,
     },
     {
       clave: "cantidad_kg",
@@ -110,7 +126,7 @@ export function ModuloCargas({
       campos={campos}
       obtenerId={(c) => c.id_carga}
       obtenerTitulo={(c) => `Carga #${c.id_carga} — ${c.productor_nombre}`}
-      obtenerTextoBusqueda={(c) => `${c.productor_nombre} ${c.temporada_nombre} ${c.estado} ${c.fecha_disponible}`}
+      obtenerTextoBusqueda={(c) => `${c.productor_nombre} ${c.temporada_nombre} ${c.comunidad_recogida_nombre} ${c.estado} ${c.fecha_disponible}`}
       filtroExtraEtiqueta="Estado"
       filtroExtraOpciones={[
         { valor: "pendiente", etiqueta: "Pendiente" },

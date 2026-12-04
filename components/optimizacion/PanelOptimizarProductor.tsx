@@ -156,8 +156,9 @@ export function PanelOptimizarProductor({
           </h2>
           <p className="text-xs text-forest/70">
             Reparte tus cargas pendientes entre tus vehículos disponibles
-            buscando una asignación de bajo costo. Origen:{" "}
-            {comunidadOrigen ?? "tu comunidad"}.
+            buscando una asignación de bajo costo. Cada ruta sale desde el lugar
+            de recogida de sus cargas. Comunidad de tu perfil:{" "}
+            {comunidadOrigen ?? "sin definir"}.
           </p>
         </div>
       </div>
@@ -346,6 +347,7 @@ export function PanelOptimizarProductor({
               <thead className="bg-forest/5 text-left text-xs uppercase tracking-wide text-forest/70">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Ruta</th>
+                  <th className="px-3 py-2 font-semibold">Lugar de recogida</th>
                   <th className="px-3 py-2 font-semibold">Vehículo</th>
                   <th className="px-3 py-2 font-semibold">Cargas</th>
                   <th className="px-3 py-2 text-right font-semibold">kg</th>
@@ -358,6 +360,9 @@ export function PanelOptimizarProductor({
                   <tr key={`${r.id_ruta}-${r.id_vehiculo}`}>
                     <td className="px-3 py-2 font-semibold text-forest-dark">
                       #{r.id_ruta}
+                    </td>
+                    <td className="px-3 py-2 text-forest-dark">
+                      {r.comunidad_recogida_nombre}
                     </td>
                     <td className="px-3 py-2 text-forest-dark">{r.placa}</td>
                     <td className="px-3 py-2 text-forest/80">

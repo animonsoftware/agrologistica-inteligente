@@ -6,12 +6,19 @@ import { ModuloCargas, type CargaFila } from "@/components/modulos/ModuloCargas"
 export default async function CargasAdminPage() {
   const supabase = await createClient();
 
-  const { data: cargasRaw, error } = await supabase
-    .from("carga")
-    .select(
-      "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_ruta, observaciones, productor(nombre), temporada(nombre)"
-    )
-    .order("fecha_disponible", { ascending: false });
+  const [{ data: cargasRaw, error }, { data: comunidades }] = await Promise.all([
+    supabase
+      .from("carga")
+      .select(
+        "id_carga, cantidad_kg, fecha_disponible, estado, id_productor, id_temporada, id_comunidad_recogida, id_ruta, observaciones, productor(nombre), temporada(nombre)"
+      )
+      .order("fecha_disponible", { ascending: false }),
+    supabase.from("comunidad").select("id_comunidad, nombre"),
+  ]);
+
+  const mapaComunidades = new Map(
+    (comunidades ?? []).map((c) => [c.id_comunidad, c.nombre] as const)
+  );
 
   const cargas: CargaFila[] = error
     ? []
@@ -22,6 +29,11 @@ export default async function CargasAdminPage() {
         estado: c.estado,
         id_productor: c.id_productor,
         id_temporada: c.id_temporada,
+        id_comunidad_recogida: c.id_comunidad_recogida ?? null,
+        comunidad_recogida_nombre:
+          c.id_comunidad_recogida !== null
+            ? (mapaComunidades.get(c.id_comunidad_recogida) ?? "—")
+            : "—",
         id_ruta: c.id_ruta ?? null,
         observaciones: c.observaciones ?? null,
         productor_nombre:

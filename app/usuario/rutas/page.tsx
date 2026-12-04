@@ -138,7 +138,9 @@ export default async function UsuarioRutasPage() {
       .order("nombre"),
     supabase
       .from("carga")
-      .select("id_carga, cantidad_kg, fecha_disponible")
+      .select(
+        "id_carga, cantidad_kg, fecha_disponible, id_comunidad_recogida"
+      )
       .or(filtroCargasPropias(perfil))
       .eq("estado", "pendiente")
       .is("id_ruta", null)
@@ -237,16 +239,31 @@ export default async function UsuarioRutasPage() {
     nombre: c.nombre,
   }));
 
-  const cargas: CargaRutaOpcion[] = (cargasPendientesRes.data ?? []).map((c) => ({
-    id_carga: c.id_carga,
-    cantidad_kg: Number(c.cantidad_kg),
-    fecha_disponible: c.fecha_disponible,
-  }));
-
+  const mapaComunidades = new Map(
+    (comunidadesRes.data ?? []).map((c) => [c.id_comunidad, c.nombre] as const)
+  );
   const productor = productorRes.data;
+  const idComunidadOrigen = productor?.id_comunidad ?? null;
   const comunidadOrigen =
-    comunidadesRes.data?.find((c) => c.id_comunidad === productor?.id_comunidad)
-      ?.nombre ?? null;
+    idComunidadOrigen !== null
+      ? (mapaComunidades.get(idComunidadOrigen) ?? null)
+      : null;
+
+  const cargas: CargaRutaOpcion[] = (cargasPendientesRes.data ?? []).map((c) => {
+    const idComunidadRecogida =
+      c.id_comunidad_recogida ?? idComunidadOrigen ?? null;
+
+    return {
+      id_carga: c.id_carga,
+      cantidad_kg: Number(c.cantidad_kg),
+      fecha_disponible: c.fecha_disponible,
+      id_comunidad_recogida: idComunidadRecogida,
+      comunidad_recogida_nombre:
+        idComunidadRecogida !== null
+          ? (mapaComunidades.get(idComunidadRecogida) ?? "—")
+          : "—",
+    };
+  });
 
   const errorFormulario =
     Boolean(vehiculosRes.error) ||

@@ -187,11 +187,12 @@ describe("Validaciones Zod alineadas con SQL (8 módulos)", () => {
     ).toBe(false);
   });
 
-  it("carga: exige cantidad_kg > 0 y fecha ISO", () => {
+  it("carga: exige cantidad_kg > 0, fecha ISO y lugar de recogida", () => {
     expect(
       esquemaCarga.safeParse({
         id_productor: 1,
         id_temporada: 1,
+        id_comunidad_recogida: 3,
         cantidad_kg: 450,
         fecha_disponible: "2026-02-15",
       }).success
@@ -200,7 +201,16 @@ describe("Validaciones Zod alineadas con SQL (8 módulos)", () => {
       esquemaCarga.safeParse({
         id_productor: 1,
         id_temporada: 1,
+        id_comunidad_recogida: 3,
         cantidad_kg: -10,
+        fecha_disponible: "2026-02-15",
+      }).success
+    ).toBe(false);
+    expect(
+      esquemaCarga.safeParse({
+        id_productor: 1,
+        id_temporada: 1,
+        cantidad_kg: 450,
         fecha_disponible: "2026-02-15",
       }).success
     ).toBe(false);
@@ -408,7 +418,8 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
 
   function configurarProductorYTemporada(
     productor: { id_productor: number; activo: boolean; owner_id: string | null },
-    temporadaActiva = true
+    temporadaActiva = true,
+    comunidadActiva = true
   ) {
     mockFrom.mockImplementation((tabla: string) => {
       if (tabla === "productor") {
@@ -432,6 +443,18 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
           })),
         };
       }
+      if (tabla === "comunidad") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: { id_comunidad: 5, activo: comunidadActiva },
+                error: null,
+              }),
+            })),
+          })),
+        };
+      }
       return { insert: mockInsert };
     });
   }
@@ -448,6 +471,7 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     const fd = new FormData();
     fd.set("id_productor", "10");
     fd.set("id_temporada", "1");
+    fd.set("id_comunidad_recogida", "5");
     fd.set("cantidad_kg", "320");
     fd.set("fecha_disponible", "2026-02-10");
 
@@ -456,6 +480,7 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     expect(mockInsert).toHaveBeenCalledWith({
       id_productor: 10,
       id_temporada: 1,
+      id_comunidad_recogida: 5,
       cantidad_kg: 320,
       fecha_disponible: "2026-02-10",
       observaciones: null,
@@ -497,12 +522,51 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     const fd = new FormData();
     fd.set("id_productor", "10");
     fd.set("id_temporada", "1");
+    fd.set("id_comunidad_recogida", "5");
     fd.set("cantidad_kg", "250");
     fd.set("fecha_disponible", "2026-02-11");
 
     const res = await declararCarga({ ok: false, mensaje: "" }, fd);
     expect(res.ok).toBe(false);
     expect(res.mensaje).toContain("inactivo");
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it("rechaza declarar carga con lugar de recogida inactivo", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "usuario-A" });
+    mockInsert.mockResolvedValue({ error: null });
+    configurarProductorYTemporada(
+      { id_productor: 10, activo: true, owner_id: "usuario-A" },
+      true,
+      false
+    );
+
+    const fd = new FormData();
+    fd.set("id_productor", "10");
+    fd.set("id_temporada", "1");
+    fd.set("id_comunidad_recogida", "5");
+    fd.set("cantidad_kg", "250");
+    fd.set("fecha_disponible", "2026-02-11");
+
+    const res = await declararCarga({ ok: false, mensaje: "" }, fd);
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain("lugar de recogida");
+    expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  it("rechaza declarar carga sin lugar de recogida", async () => {
+    mockGetCurrentUser.mockResolvedValue({ id: "usuario-A" });
+    mockInsert.mockResolvedValue({ error: null });
+
+    const fd = new FormData();
+    fd.set("id_productor", "10");
+    fd.set("id_temporada", "1");
+    fd.set("cantidad_kg", "250");
+    fd.set("fecha_disponible", "2026-02-11");
+
+    const res = await declararCarga({ ok: false, mensaje: "" }, fd);
+    expect(res.ok).toBe(false);
+    expect(res.mensaje).toContain("lugar de recogida");
     expect(mockInsert).not.toHaveBeenCalled();
   });
 
@@ -531,6 +595,7 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     const fd = new FormData();
     fd.set("id_productor", "10");
     fd.set("id_temporada", "1");
+    fd.set("id_comunidad_recogida", "5");
     fd.set("cantidad_kg", "999");
     fd.set("fecha_disponible", "2026-02-10");
 
@@ -569,6 +634,7 @@ describe("Propiedad multiusuario y aislamiento en cargas (RLS / ownership)", () 
     const fd = new FormData();
     fd.set("id_productor", "10");
     fd.set("id_temporada", "1");
+    fd.set("id_comunidad_recogida", "5");
     fd.set("cantidad_kg", "100");
     fd.set("fecha_disponible", "2026-02-10");
 
